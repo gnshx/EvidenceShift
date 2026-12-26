@@ -40,6 +40,9 @@ fi
 
 echo "[3/3] Re-generating tables, figures, and paper/research_report.pdf..."
 "$PY" experiments/make_week2_report.py
+if [ -f experiments/evaluate_quant_control.py ] && [ -f results/kaggle_w4/outputs/raw/qwen3b_4bit_40_gen.jsonl ]; then
+  "$PY" experiments/evaluate_quant_control.py
+fi
 if [ -f experiments/make_scifact_figure.py ] && [ -f results/tables/scifact_bm25_deberta_base/summary.json ]; then
   "$PY" experiments/make_scifact_figure.py
 fi

@@ -1,0 +1,115 @@
+{
+  "n_paired": 640,
+  "models": [
+    {
+      "label": "Qwen2.5-1.5B",
+      "precision": "fp16",
+      "n_examples": 640,
+      "missing_abstain_pct": 77.5,
+      "contra_abstain_pct": 54.375,
+      "false_abstain_pct": 61.25,
+      "b2_aurc": 0.49102763507747643,
+      "b5_aurc": 0.2785904386143442,
+      "m1_aurc": 0.25493831057973304,
+      "m5_aurc": 0.2647024093303928,
+      "m5_ece": 0.11649963777212531,
+      "gen_ms": 2179.67477702188
+    },
+    {
+      "label": "Qwen2.5-3B",
+      "precision": "fp16",
+      "n_examples": 640,
+      "missing_abstain_pct": 95.0,
+      "contra_abstain_pct": 68.75,
+      "false_abstain_pct": 49.6875,
+      "b2_aurc": 0.3856716873800211,
+      "b5_aurc": 0.25631146873009436,
+      "m1_aurc": 0.2436138131191107,
+      "m5_aurc": 0.24290191556312574,
+      "m5_ece": 0.08564951179777651,
+      "gen_ms": 2813.4325141921813
+    },
+    {
+      "label": "Qwen2.5-3B",
+      "precision": "4bit-nf4",
+      "n_examples": 640,
+      "missing_abstain_pct": 93.75,
+      "contra_abstain_pct": 73.125,
+      "false_abstain_pct": 56.875,
+      "b2_aurc": 0.39708870553714337,
+      "b5_aurc": 0.2638136626976306,
+      "m1_aurc": 0.2504074901790998,
+      "m5_aurc": 0.25032036472684327,
+      "m5_ece": 0.044140800513309306,
+      "gen_ms": 2884.336595262497
+    },
+    {
+      "label": "Qwen2.5-7B",
+      "precision": "4bit-nf4",
+      "n_examples": 640,
+      "missing_abstain_pct": 90.0,
+      "contra_abstain_pct": 31.875,
+      "false_abstain_pct": 25.625,
+      "b2_aurc": 0.4180141336327683,
+      "b5_aurc": 0.24531231848778204,
+      "m1_aurc": 0.2459710719959503,
+      "m5_aurc": 0.23630077362711877,
+      "m5_ece": 0.06435790711300697,
+      "gen_ms": 4752.715258309387
+    }
+  ],
+  "decomposition": {
+    "delta_quant_3b": {
+      "missing_pp": -1.25,
+      "contra_pp": 4.38,
+      "false_pp": 7.19
+    },
+    "delta_scale_4bit": {
+      "missing_pp": -3.75,
+      "contra_pp": -41.25,
+      "false_pp": -31.25
+    }
+  },
+  "mcnemar": {
+    "delta_quant_3b": {
+      "missing_evidence": {
+        "n": 160,
+        "a_only": 4,
+        "b_only": 2,
+        "p_value": 0.6875
+      },
+      "contradictory_evidence": {
+        "n": 160,
+        "a_only": 10,
+        "b_only": 17,
+        "p_value": 0.24778856337070465
+      },
+      "normal_plus_distractor": {
+        "n": 320,
+        "a_only": 17,
+        "b_only": 40,
+        "p_value": 0.0032015437674503813
+      }
+    },
+    "delta_scale_4bit": {
+      "missing_evidence": {
+        "n": 160,
+        "a_only": 9,
+        "b_only": 3,
+        "p_value": 0.14599609375
+      },
+      "contradictory_evidence": {
+        "n": 160,
+        "a_only": 68,
+        "b_only": 2,
+        "p_value": 4.211447813748381e-18
+      },
+      "normal_plus_distractor": {
+        "n": 320,
+        "a_only": 114,
+        "b_only": 14,
+        "p_value": 1.162068542288481e-20
+      }
+    }
+  }
+}

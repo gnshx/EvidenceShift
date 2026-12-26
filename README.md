@@ -29,14 +29,15 @@ With **zero scientific-paper labels**, `B5 SURE-RAG` and unconstrained `M1` coll
 ### 1. HaluBench 2×2 Truncation × Hypothesis Ablation + Adaptive Routing (`n=500/domain`, `DeBERTa-v3-base`, AURC ↓)
 Direct tokenizer auditing exposed silent 512-token truncation (`covidQA` 100%, `FinanceBench` 44.8%, `RAGTruth` 24.8%) and collinearity sign flips in **both** `M1` and `B5 SURE-RAG` (e.g., DROP LODO: `claim_entail_min = −0.985` / `−0.616`, `claim_neutral_mean = +0.005` / `+0.274`, `n_claims = +0.134`). Adding **sliding-window chunking**, a **domain-agnostic adaptive hypothesis router** (`len(words) ≤ 10` & non-array repr), and **sign-constrained monotone logistic regression (`M5`)** cuts 6-domain macro AURC from **`0.3740`** (`trunc+bare M1`) / **`0.3675`** (`trunc+bare M5`) → **`0.3417 ± 0.0018`** (5-seed mean; `0.3403` seed 42; `RAGTruth` `−0.0390, p=0.015` vs `B5`), shrinking DROP LODO to 4 nonzero weights (`entail_mean`, `margin_mean`, `contra_mean`, `ans_lex_ovlp`).
 
-### 2. Paired `Qwen2.5` Scale Sweep (`n=640` identical prompts, `k=3` uniform docs, real logprobs)
+### 2. Paired `Qwen2.5` Scale vs. Quantization Control (`n=640` identical prompts, `k=3` uniform docs, real logprobs)
 | Model | Precision | Missing Abst. | Contradiction Abst. | False Abst. (valid docs) | `B2` Logprob AURC | `B5` SURE-RAG | `M1` LogReg | `M5` Monotone | `M5` ECE |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `Qwen2.5-1.5B` | `fp16` | 77.5% | 54.4% | 61.2% | 0.4910 | 0.2786 | **0.2549** | 0.2647 | 0.1165 |
-| `Qwen2.5-3B` | `fp16` | **95.0%** | **68.8%** | 49.7% | **0.3857** | 0.2563 | 0.2436 | **0.2429** | 0.0856 |
-| `Qwen2.5-7B` | `4bit-nf4` | 90.0% | **31.9%** | **25.6%** | 0.4180 | 0.2453 | 0.2460 | **0.2363** | **0.0644** |
+| `Qwen2.5-3B` | `fp16` | **95.0%** | 68.8% | 49.7% | **0.3857** | 0.2563 | 0.2436 | 0.2429 | 0.0856 |
+| `Qwen2.5-3B` | `4bit-nf4` | 93.8% | **73.1%** | 56.9% | 0.3971 | 0.2638 | 0.2504 | 0.2503 | **0.0441** |
+| `Qwen2.5-7B` | `4bit-nf4` | 90.0% | **31.9%** | **25.6%** | 0.4180 | 0.2453 | 0.2460 | **0.2363** | 0.0644 |
 
-Scaling fixes over-refusal (`61.2% → 25.6%`) **yet creates a high-confidence contradiction blind spot** (`7B-4bit` answered `68.1%` of directly conflicting documents, `mean_logprob = −0.056` to `−0.131`; `107/160` missed even under a broad regex). Audited paired prompts (`1994 vs 1999`, `5 Oct 1910 vs 1915`) suggest parametric prior override, with `cross_doc_contra_max > 0.997`. *Caveat: `7B` ran in 4-bit NF4 vs `fp16` for `1.5B/3B`; `evidenceshift-w4-3b-4bit-t4` is staged to decouple quantization from scale.*
+**Causal control rules out 4-bit quantization:** holding size fixed (`3B fp16 → 4bit-nf4`), quantization slightly *raises* contradiction abstention (`+4.38 pp`, exact McNemar `p = 0.248`) and false abstention (`+7.19 pp`, `p = 0.0032`). Holding precision fixed (`4bit-nf4`, `3B → 7B`), scaling cuts false abstention (`−31.25 pp`, `p = 1.2×10⁻²⁰`) **yet causes a −41.25 pp collapse in contradiction abstention** (`73.1% → 31.9%`, `68` vs `2` discordant prompts, **`p = 4.2×10⁻¹⁸`**; `mean_logprob = −0.056` to `−0.131`). Audited paired prompts (`1994 vs 1999`, `5 Oct 1910 vs 1915`) suggest parametric prior override, with `cross_doc_contra_max > 0.997`.
 
 ### 3. Verifier Scale (`DeBERTa-v3-base` 184M vs `cross-encoder/nli-deberta-v3-small` 44M)
 - **HaluBench (`chunk+adaptive`, `M5` AURC ↓):** `base` beats `small` on `covidQA` (`0.3176` vs `0.4021`), `halueval` (`0.3197` vs `0.4696`), `pubmedQA` (`0.3072` vs `0.4010`), `DROP` (`0.4598` vs `0.4842`), `FinanceBench` (`0.5085` vs `0.5149`). (`small M5` won only on `RAGTruth`: `0.0872` vs `0.1290`.)

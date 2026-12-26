@@ -60,6 +60,7 @@ def _build_html() -> str:
     q15 = _load(TABLES / "qwen15b_40_sufficiency/summary.json")
     q7b = _load(TABLES / "qwen7b_4bit_40_sufficiency/summary.json")
     q_scale_paired = _load(TABLES / "qwen_scale_paired/summary.json")
+    q_quant = _load(TABLES / "qwen_quant_control/summary.json")
     scifact = _load(TABLES / "scifact_bm25_deberta_base/summary.json")
     multiseed = _load(TABLES / "multiseed_significance/summary.json")
     failures = _load(TABLES / "failure_taxonomy/summary.json")
@@ -226,9 +227,10 @@ def _build_html() -> str:
         w3_html += "<h3>4.2 RAGTruth Balanced (3,000 rows) — <code>DeBERTa-v3-small</code> (strict policy)</h3>"
         w3_html += _table(["Split", "n_test", "pos", "B5 SURE-RAG", "M5 Monotone", "M5 ECE"], rs_rows)
 
-    if q_scale_paired:
+    q_table_data = q_quant if q_quant else q_scale_paired
+    if q_table_data:
         sc_rows = []
-        for r in q_scale_paired.get("models", []):
+        for r in q_table_data.get("models", []):
             sc_rows.append([
                 f'<code style="white-space:nowrap">{r["label"]}</code>',
                 f'<code style="white-space:nowrap">{r["precision"]}</code>',
@@ -241,22 +243,40 @@ def _build_html() -> str:
                 _fmt(r["m5_aurc"]),
                 _fmt(r["gen_ms"], 1),
             ])
-        w3_html += "<h3>4.3 Paired Qwen2.5 Scale Sweep (Exact Same 40 base × 4 domains × 4 conditions = 640 prompts)</h3>"
+        w3_html += "<h3>4.3 Paired Qwen2.5 Scale vs. Quantization Control (Exact Same 40 base × 4 domains × 4 conditions = 640 prompts)</h3>"
         w3_html += _table(
             ["Model", "Precision", "Missing Abst.", "Contra. Abst.", "False Abst.", "B2 AURC", "B5 AURC", "M1 AURC", "M5 AURC", "Gen ms/ex"],
             sc_rows,
         )
-        w3_html += (
-            "<div class='warn'><b>Scale-induced Contradiction Blind Spot (audited raw text):</b> "
-            "Scaling from <code>1.5B</code> → <code>3B</code> → <code>7B-4bit</code> cuts false abstention on valid docs "
-            "dramatically (<code>61.2% → 49.7% → 25.6%</code>), yet <code>7B-4bit</code> collapses on "
-            "contradictory documents (<code>31.9%</code> abstention; <code>107/160</code> missed even under a broad regex). "
-            "Spot-checking raw <code>7B</code> outputs confirms high-confidence single-document selection "
-            "(<code>mean_logprob = −0.056</code> to <code>−0.131</code>). <i>Caveat:</i> <code>7B</code> used 4-bit NF4 "
-            "while <code>1.5B/3B</code> used <code>fp16</code>; a standalone <code>Qwen2.5-3B-Instruct</code> 4-bit NF4 "
-            "control bundle is staged at <code>notebooks/kaggle_w4/evidenceshift-w4-3b-4bit-t4</code> (paused due to "
-            "Kaggle's 2-GPU batch cap and RTX 3060 93°C limit).</div>"
-        )
+        if q_quant and q_quant.get("decomposition"):
+            dq = q_quant["decomposition"].get("delta_quant_3b", {})
+            ds = q_quant["decomposition"].get("delta_scale_4bit", {})
+            mc = q_quant.get("mcnemar", {})
+            p_q_c = mc.get("delta_quant_3b", {}).get("contradictory_evidence", {}).get("p_value")
+            p_s_c = mc.get("delta_scale_4bit", {}).get("contradictory_evidence", {}).get("p_value")
+            n10_s = mc.get("delta_scale_4bit", {}).get("contradictory_evidence", {}).get("a_only", "?")
+            n01_s = mc.get("delta_scale_4bit", {}).get("contradictory_evidence", {}).get("b_only", "?")
+            p_s_f = mc.get("delta_scale_4bit", {}).get("normal_plus_distractor", {}).get("p_value")
+            p_q_f = mc.get("delta_quant_3b", {}).get("normal_plus_distractor", {}).get("p_value")
+            w3_html += (
+                "<div class='warn'><b>Causal Decomposition — Scale, NOT 4-bit Quantization, Drives the Contradiction Blind Spot:</b> "
+                f"Holding model size fixed at <code>3B</code> (<code>fp16 → 4bit-nf4</code>), quantization <i>slightly increases</i> "
+                f"contradiction abstention (<code>{dq.get('contra_pp', 0):+.2f} pp</code>, exact McNemar <code>p={p_q_c:.3f}</code>) "
+                f"and false abstention (<code>{dq.get('false_pp', 0):+.2f} pp</code>, <code>p={p_q_f:.4f}</code>). "
+                f"Holding precision fixed at <code>4bit-nf4</code> (<code>3B → 7B</code>), scaling cuts valid-doc false abstention "
+                f"(<code>{ds.get('false_pp', 0):+.2f} pp</code>, <code>p={p_s_f:.1e}</code>) yet causes a massive "
+                f"<b><code>{ds.get('contra_pp', 0):+.2f} pp</code> collapse</b> in contradiction abstention "
+                f"(<code>73.1% → 31.9%</code>; <code>{n10_s}</code> vs <code>{n01_s}</code> discordant prompts, "
+                f"exact McNemar <code>p={p_s_c:.1e}</code>). Audited raw <code>7B</code> outputs confirm high-confidence "
+                "single-document selection (<code>mean_logprob = −0.056</code> to <code>−0.131</code>).</div>"
+            )
+        else:
+            w3_html += (
+                "<div class='warn'><b>Scale-induced Contradiction Blind Spot (audited raw text):</b> "
+                "Scaling from <code>1.5B</code> → <code>3B</code> → <code>7B-4bit</code> cuts false abstention on valid docs "
+                "(<code>61.2% → 49.7% → 25.6%</code>), yet <code>7B-4bit</code> collapses on contradictory documents "
+                "(<code>31.9%</code> abstention).</div>"
+            )
     elif q15 or q7b:
         w3_html += "<p><i>Individual Qwen scale JSONs detected; run <code>evaluate_qwen_scale.py</code> to tabulate paired rows.</i></p>"
 
@@ -437,7 +457,7 @@ def _build_html() -> str:
 </header>
 
 <div class="box">
-  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,626 real-world labeled examples</b> (<code>PatronusAI/HaluBench</code> 14,900; <code>ParticleMedia/RAGTruth</code> 17,617; <code>AllenAI SciFact</code> 1,109 expert 3-way scientific claims over 5,183 abstracts) plus a controlled <b>1,600-prompt multi-document corruption benchmark</b> with real <code>Qwen2.5</code> token log-probabilities (<code>1.5B/3B fp16</code> &amp; <code>7B 4-bit NF4</code>). Under strict group-disjoint Leave-One-Domain-Out (LODO) splits separating training, calibration threshold selection, and locked testing, with 5-seed stability and paired bootstrap significance tests, we isolate six findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) domain-agnostic <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code> (5-seed mean; <code>0.3403</code> seed 42), eliminating collinearity sign flips present in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>SURE-RAG</code> (<code>B5</code>) and unconstrained <code>M1</code> collapse to <code>Cov=0.000</code> (AURC <code>0.4903 / 0.4582</code>), while <code>M5</code> achieves <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> and shrinks leave-one-source-domain-out sensitivity <b>14.5×</b> (<code>0.010</code> vs <code>0.151</code> range), matching <code>B4</code> on ranking (<code>p=0.885</code>) with 6.2× tighter coverage variance; (4) pairwise cross-document contradiction catches the missed-contradiction failure of prompt-only abstention (<code>33.0%</code> missed at 3B, <code>68.1%</code> at 7B-4bit, where audited cases suggest parametric prior override; 3B 4-bit control staged); (5) unsupervised <b>z-shift (<code>M3</code>)</b> (<code>Δ=+0.0692, p=0.002</code> on RAGTruth official test) and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept-shifted domains; and (6) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
+  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,626 real-world labeled examples</b> (<code>PatronusAI/HaluBench</code> 14,900; <code>ParticleMedia/RAGTruth</code> 17,617; <code>AllenAI SciFact</code> 1,109 expert 3-way scientific claims over 5,183 abstracts) plus a controlled <b>1,600-prompt multi-document corruption benchmark</b> with real <code>Qwen2.5</code> token log-probabilities (<code>1.5B/3B fp16</code> &amp; <code>7B 4-bit NF4</code>). Under strict group-disjoint Leave-One-Domain-Out (LODO) splits separating training, calibration threshold selection, and locked testing, with 5-seed stability and paired bootstrap significance tests, we isolate six findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) domain-agnostic <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code> (5-seed mean; <code>0.3403</code> seed 42), eliminating collinearity sign flips present in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>SURE-RAG</code> (<code>B5</code>) and unconstrained <code>M1</code> collapse to <code>Cov=0.000</code> (AURC <code>0.4903 / 0.4582</code>), while <code>M5</code> achieves <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> and shrinks leave-one-source-domain-out sensitivity <b>14.5×</b> (<code>0.010</code> vs <code>0.151</code> range), matching <code>B4</code> on ranking (<code>p=0.885</code>) with 6.2× tighter coverage variance; (4) pairwise cross-document contradiction catches the missed-contradiction failure of prompt-only abstention (<code>33.0%</code> missed at 3B, <code>68.1%</code> at 7B-4bit), and a controlled <b><code>3B</code> 4-bit NF4 vs. <code>fp16</code> experiment rules out quantization</b> (<code>Δ_quant = +4.38 pp, p=0.248</code>; <code>Δ_scale = −41.25 pp, p=4.2×10⁻¹⁸</code> at fixed 4-bit); (5) unsupervised <b>z-shift (<code>M3</code>)</b> (<code>Δ=+0.0692, p=0.002</code> on RAGTruth official test) and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept-shifted domains; and (6) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
 </div>
 
 <h2>1. Experimental Protocol &amp; Positioning</h2>
@@ -485,7 +505,7 @@ def _build_html() -> str:
   <li><b>Unconstrained logistic regression inverts signals under collinearity:</b> enforcing semantic sign constraints (<code>M5</code>) and excluding <code>n_claims</code>/<code>ret_n_docs</code> improves cross-domain macro AURC and prevents zero-shot collapse on <code>SciFact</code> (<code>0.4582 → 0.3469</code>).</li>
   <li><b>Global <code>z-shift</code> (<code>M3</code>) and EM label-shift (<code>M6</code>) are unsafe under mixed/concept shift:</b> <code>M3</code> collapsed on mixed <code>RAGTruth OFFICIAL_TEST</code> (<code>+0.069</code> AURC) and <code>Data2txt</code> (<code>ECE=0.397</code>, <code>ΔRisk=+0.393</code>); <code>M6</code> diverged toward degenerate priors (<code>ECE</code> up to <code>0.592</code>).</li>
   <li><b>Label definitions shift headline scores:</b> flipping <code>implicit_true</code> in <code>RAGTruth</code> shifts <code>QA</code> positive rate <code>0.704 → 0.771</code>, apparent AURC by <code>~0.04</code>, and flips <code>ΔRisk</code> sign (<code>+0.054 → +0.011</code>).</li>
-  <li><b>Hardware &amp; quantization transparency:</b> Workstation RTX 3060 (<code>fan.speed = 0%</code>) throttles past <code>93°C</code> to <code>210 MHz</code>; sustained runs ran on cooled Kaggle Tesla T4s with <code>thermal.py</code> pacing guards on local runs. <code>Qwen2.5-7B</code> ran in 4-bit NF4 vs <code>fp16</code> for <code>1.5B/3B</code>; the <code>3B 4-bit</code> control script is staged for follow-up.</li>
+  <li><b>Hardware &amp; quantization transparency:</b> Workstation RTX 3060 (<code>fan.speed = 0%</code>) throttles past <code>93°C</code> to <code>210 MHz</code>; sustained runs and the <code>Qwen2.5-3B</code> 4-bit NF4 control ran on cooled Kaggle Tesla T4s with <code>thermal.py</code> pacing guards on local runs. Pairing <code>3B fp16</code>, <code>3B 4bit-nf4</code>, and <code>7B 4bit-nf4</code> on identical prompts isolates parameter scale from quantization (<code>Δ_quant = +4.38 pp</code> vs <code>Δ_scale = −41.25 pp</code> on contradiction abstention).</li>
   <li><b>Reproducibility:</b> All 30 unit &amp; leakage-guard tests pass (<code>pytest -q</code>). Raw JSONLs, dataset SHA-256 manifests, and summaries are verified via <code>BACKUP_SHA256SUMS.txt</code> on <code>cse@100.72.40.1:/home/cse/EvidenceShift</code>. One-command reproduction: <code>bash scripts/reproduce_all.sh cpu</code> (or <code>gpu</code>).</li>
 </ul>
 

@@ -92,13 +92,47 @@ def main() -> None:
             "contra_pp": round(b["contra_abstain_pct"] - a["contra_abstain_pct"], 2),
             "false_pp": round(b["false_abstain_pct"] - a["false_abstain_pct"], 2),
         }
+
+    # Exact paired McNemar tests on identical prompt IDs
+    from scipy.stats import binomtest
+    from evidenceshift.generation.base import detect_refusal_cue
+
+    def _ref_map(gp: Path) -> Dict[str, tuple[str, bool]]:
+        return {
+            r["example_id"]: (r["condition"], detect_refusal_cue(r["answer"] or ""))
+            for r in (json.loads(l) for l in gp.open("r", encoding="utf-8") if l.strip())
+            if r["example_id"] in common
+        }
+
+    def _mcnemar(ma: Dict[str, tuple[str, bool]], mb: Dict[str, tuple[str, bool]]) -> Dict[str, Dict]:
+        out_m: Dict[str, Dict] = {}
+        for cname, cset in (
+            ("missing_evidence", {"missing_evidence"}),
+            ("contradictory_evidence", {"contradictory_evidence"}),
+            ("normal_plus_distractor", {"normal", "distractor_docs"}),
+        ):
+            sub = [eid for eid in common if ma[eid][0] in cset]
+            n10 = sum(1 for eid in sub if ma[eid][1] and not mb[eid][1])
+            n01 = sum(1 for eid in sub if not ma[eid][1] and mb[eid][1])
+            pval = float(binomtest(n10, n10 + n01, 0.5).pvalue) if (n10 + n01) > 0 else 1.0
+            out_m[cname] = {"n": len(sub), "a_only": n10, "b_only": n01, "p_value": pval}
+        return out_m
+
+    by_gp = {(lbl, pr): gp for lbl, pr, gp, _ in present}
+    mcnemar: Dict[str, Dict] = {}
+    if ("Qwen2.5-3B", "fp16") in by_gp and ("Qwen2.5-3B", "4bit-nf4") in by_gp:
+        mcnemar["delta_quant_3b"] = _mcnemar(_ref_map(by_gp[("Qwen2.5-3B", "fp16")]), _ref_map(by_gp[("Qwen2.5-3B", "4bit-nf4")]))
+    if ("Qwen2.5-3B", "4bit-nf4") in by_gp and ("Qwen2.5-7B", "4bit-nf4") in by_gp:
+        mcnemar["delta_scale_4bit"] = _mcnemar(_ref_map(by_gp[("Qwen2.5-3B", "4bit-nf4")]), _ref_map(by_gp[("Qwen2.5-7B", "4bit-nf4")]))
     if decomp:
         print("DECOMPOSITION:", decomp)
+    if mcnemar:
+        print("MCNEMAR:", mcnemar)
 
     out_dir = TABLES / "qwen_quant_control"
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "summary.json").write_text(
-        json.dumps({"n_paired": len(common), "models": rows, "decomposition": decomp}, indent=2),
+        json.dumps({"n_paired": len(common), "models": rows, "decomposition": decomp, "mcnemar": mcnemar}, indent=2),
         encoding="utf-8",
     )
 
@@ -130,9 +164,10 @@ def main() -> None:
     axes[1].bar(xl + w, [r["false_abstain_pct"] for r in rows], w, label="False Abst. % (lower better)")
     axes[1].set_xticks(xl)
     axes[1].set_xticklabels([f"{r['label'].replace('Qwen2.5-', '')}\n({r['precision']})" for r in rows])
+    axes[1].set_ylim(0, 118)
     axes[1].set_ylabel("Prompt-Abstention Rate (%)")
     axes[1].set_title(f"Scale vs. Quantization Control (Paired n={len(common)})")
-    axes[1].legend(frameon=False, fontsize=8)
+    axes[1].legend(frameon=False, fontsize=7.6, loc="upper center", ncol=2)
     axes[1].grid(axis="y", alpha=0.25)
 
     fig.tight_layout()
