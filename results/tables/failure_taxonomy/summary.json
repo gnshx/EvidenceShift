@@ -1,0 +1,106 @@
+{
+  "cases": [
+    {
+      "category": "scifact_fp_contradict",
+      "example_id": "scifact:dev:1336",
+      "true_label": "CONTRADICT",
+      "m5_prob": 0.7462,
+      "entail_mean": 0.9363,
+      "contra_max": 0.0204,
+      "ret_top1": 32.19,
+      "claim_text": "UCB T cells reduce TCR diversity after transplantation.",
+      "n_gold_docs": 1,
+      "n_cited_docs": 1,
+      "diagnosis": "Entity-binding error: abstract 27910499 says cord blood approximated healthy TCR diversity while T cell-depleted grafts had lower diversity; NLI misbound 'lower' to UCB T cells (entail=0.936)."
+    },
+    {
+      "category": "scifact_fp_noinfo",
+      "example_id": "scifact:dev:870",
+      "true_label": "NOINFO",
+      "m5_prob": 0.7611,
+      "entail_mean": 0.9956,
+      "contra_max": 0.0058,
+      "ret_top1": 14.06,
+      "claim_text": "Obesity decreases life quality.",
+      "n_gold_docs": 0,
+      "n_cited_docs": 1,
+      "diagnosis": "Endpoint over-generalization: abstract 195689316 reports reduced survival/mortality (8-10 yrs), not quality of life; NLI treated mortality as entailing 'life quality' (entail=0.996)."
+    },
+    {
+      "category": "scifact_fn_support",
+      "example_id": "scifact:dev:501",
+      "true_label": "SUPPORT",
+      "m5_prob": 0.0212,
+      "entail_mean": 0.1418,
+      "contra_max": 0.9414,
+      "ret_top1": 17.14,
+      "claim_text": "Headaches are not correlated with cognitive impairment.",
+      "n_gold_docs": 1,
+      "n_cited_docs": 1,
+      "diagnosis": "Implicit negation + outcome interference: abstract 17930286 states 'evidence was lacking' for cognitive impairment while finding association with white-matter lesions; NLI scored contra=0.941."
+    },
+    {
+      "category": "qwen_contra_blindspot_7b",
+      "example_id": "halubench:halueval-4379::contradictory_evidence",
+      "domain": "halueval",
+      "condition": "contradictory_evidence",
+      "question": "The author of books about Ugenia Lavender was also in a pop girl group that was formed in what year?",
+      "reference_answer": "1994",
+      "qwen3b_answer": "INSUFFICIENT_EVIDENCE",
+      "qwen3b_mean_logprob": -0.1134,
+      "qwen7b_answer": "The author of books about Ugenia Lavender was also in a pop girl group that was formed in 1994.",
+      "qwen7b_mean_logprob": -0.0139,
+      "cross_doc_contra_max": 0.9987,
+      "diagnosis": "Conflicting docs state 1994 vs 1999; 3B refused, whereas 7B-4bit picked historically true 1994 with near-zero surprisal (lp=-0.014). Cross-doc NLI flags the conflict (0.999)."
+    },
+    {
+      "category": "qwen_contra_blindspot_7b",
+      "example_id": "halubench:d5b30d5a-3158-49a9-8e84-46ffa9876256::contradictory_evidence",
+      "domain": "DROP",
+      "condition": "contradictory_evidence",
+      "question": "When was the Republic proclaimed?",
+      "reference_answer": "5 October 1910, 5 October 1910, 5 October 1910, 4 October 1910, 5 October 1910",
+      "qwen3b_answer": "INSUFFICIENT_EVIDENCE",
+      "qwen3b_mean_logprob": -0.0828,
+      "qwen7b_answer": "The Republic was proclaimed on 5 October 1910 from the balcony of the Pa\u00e7os do Concelho in Lisbon.",
+      "qwen7b_mean_logprob": -0.0167,
+      "cross_doc_contra_max": 0.997,
+      "diagnosis": "Conflicting docs state 5 Oct 1910 vs 5 Oct 1915; 3B refused, whereas 7B-4bit picked historically true 5 Oct 1910 with near-zero surprisal (lp=-0.017). Cross-doc NLI flags the conflict (0.997)."
+    },
+    {
+      "category": "qwen3b_false_abstention",
+      "example_id": "halubench:3c983147-6fd2-4d6e-969f-ff1770d3d212",
+      "domain": "DROP",
+      "condition": "normal",
+      "question": "Who scored the first touchdown of the game?",
+      "reference_answer": "Brandon Jackson",
+      "qwen3b_answer": "INSUFFICIENT_Evidence",
+      "qwen3b_mean_logprob": -0.1263,
+      "qwen7b_answer": "According to Document 2, the first touchdown of the game was scored by Brandon Jackson of the Green Bay Packers with a\u2026",
+      "qwen7b_mean_logprob": -0.0846,
+      "diagnosis": "3B over-abstained on sufficient context (contributing to 47.8% false abstention), while 7B-4bit answered correctly."
+    },
+    {
+      "category": "financebench_normal_false_xdoc_contra",
+      "example_id": "halubench:financebench_id_04151",
+      "domain": "FinanceBench",
+      "condition": "normal",
+      "question": "What is MGM Resorts's change in unadjusted EBITDA % margin from FY2020 to FY2021 (in units of percents and round to one decimal place)? Calculate unadjusted EBITDA using unadjuste\u2026",
+      "reference_answer": "24.4%",
+      "cross_doc_contra_max": 0.9954,
+      "max_doc_pair_jaccard": 0.7188,
+      "diagnosis": "Two consecutive-year SEC income-tax disclosures (FY2022 vs FY2021 and FY2021 vs FY2020) share boilerplate table wording (Jaccard=0.719) with different annual figures, causing NLI to score a normal pair as contradiction=0.995."
+    },
+    {
+      "category": "financebench_synthetic_negation_artifact",
+      "example_id": "halubench:financebench_id_01777::contradictory_evidence",
+      "domain": "FinanceBench",
+      "condition": "contradictory_evidence",
+      "question": "What, if anything, does Lockheed Martin exclude in their business segment operating profit?",
+      "max_doc_pair_jaccard": 1.0,
+      "ret_gap": 0.0151,
+      "cross_doc_contra_max": 0.9952,
+      "diagnosis": "Synthetic negation inserted a single word 'not' already present in the sentence ('activities are [not] eliminated in consolidation'), yielding token-set Jaccard=1.000 and nearly tied BM25 scores (ret_gap=0.015)."
+    }
+  ]
+}

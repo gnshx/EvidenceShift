@@ -61,6 +61,8 @@ def _build_html() -> str:
     q7b = _load(TABLES / "qwen7b_4bit_40_sufficiency/summary.json")
     q_scale_paired = _load(TABLES / "qwen_scale_paired/summary.json")
     scifact = _load(TABLES / "scifact_bm25_deberta_base/summary.json")
+    multiseed = _load(TABLES / "multiseed_significance/summary.json")
+    failures = _load(TABLES / "failure_taxonomy/summary.json")
 
     # Section 1: HaluBench 2x2 + Adaptive table
     hb_rows: List[List[str]] = []
@@ -269,6 +271,84 @@ def _build_html() -> str:
     fig_rt = _img_data_uri(FIGS / "ragtruth_lodo_ablation.png")
     fig_w3 = _img_data_uri(FIGS / "week3_verifier_and_scale.png")
     fig_sci = _img_data_uri(FIGS / "scifact_3way_and_zeroshot.png")
+    fig_ms = _img_data_uri(FIGS / "multiseed_sensitivity_and_coefs.png")
+
+    # Section 7: Multi-Seed Stability, Paired Significance & Qualitative Failure Taxonomy
+    ms_html = ""
+    if multiseed:
+        hb_ms = multiseed["halubench_adaptive"]["macro_multiseed"]
+        rt_ms = multiseed["ragtruth_strict"]["per_split_multiseed"]
+        rt_pb = multiseed["ragtruth_strict"]["paired_bootstrap_seed42"]
+        sf_ms = multiseed["scifact"]
+        q3_ms = multiseed["qwen3b_sufficiency"]
+        ms_rows = []
+        for label, st, pb_txt in [
+            ("HaluBench adaptive (macro, 6 dom.)", hb_ms, f"OOF* {_fmt(multiseed['halubench_adaptive']['pooled_oof_paired_bootstrap_seed42']['m5_minus_b5']['delta_aurc'], 4, True)} (p={multiseed['halubench_adaptive']['pooled_oof_paired_bootstrap_seed42']['m5_minus_b5']['p_value']:.3f})"),
+            ("RAGTruth official (n=2,675)", rt_ms["official_test_all_tasks"], f"M5−B5 {_fmt(rt_pb['official_test_all_tasks']['m5_minus_b5']['delta_aurc'], 4, True)} (p={rt_pb['official_test_all_tasks']['m5_minus_b5']['p_value']:.3f}); M3−M5 {_fmt(rt_pb['official_test_all_tasks']['m3_minus_m5']['delta_aurc'], 4, True)} (p={rt_pb['official_test_all_tasks']['m3_minus_m5']['p_value']:.3f})"),
+            ("RAGTruth Data2txt LODO (n=6,195)", rt_ms["Data2txt"], f"M5−B5 {_fmt(rt_pb['Data2txt']['m5_minus_b5']['delta_aurc'], 4, True)} (p={rt_pb['Data2txt']['m5_minus_b5']['p_value']:.3f}); M3−M5 {_fmt(rt_pb['Data2txt']['m3_minus_m5']['delta_aurc'], 4, True)} (p={rt_pb['Data2txt']['m3_minus_m5']['p_value']:.3f})"),
+            ("SciFact in-domain (dev n=300)", sf_ms["in_domain_multiseed"], f"M5−B5 {_fmt(sf_ms['in_domain_paired_bootstrap_seed42']['m5_minus_b5']['delta_aurc'], 4, True)} (p={sf_ms['in_domain_paired_bootstrap_seed42']['m5_minus_b5']['p_value']:.3f}); M5−B3 {_fmt(sf_ms['in_domain_paired_bootstrap_seed42']['m5_minus_b3']['delta_aurc'], 4, True)} (p={sf_ms['in_domain_paired_bootstrap_seed42']['m5_minus_b3']['p_value']:.3f})"),
+            ("SciFact ZS (HB adapt.→dev)", sf_ms["zero_shot_adaptive_multiseed"], f"chunked M5−B5 {_fmt(sf_ms['zero_shot_chunked_paired_bootstrap_seed42']['m5_minus_b5']['delta_aurc'], 4, True)} (p={sf_ms['zero_shot_chunked_paired_bootstrap_seed42']['m5_minus_b5']['p_value']:.3f}); M5−M1 {_fmt(sf_ms['zero_shot_chunked_paired_bootstrap_seed42']['m5_minus_m1']['delta_aurc'], 4, True)} (p={sf_ms['zero_shot_chunked_paired_bootstrap_seed42']['m5_minus_m1']['p_value']:.3f})"),
+            ("Qwen3B suff. in-dom (n=1,600)", q3_ms["in_domain_multiseed"], f"M5−B5 {_fmt(q3_ms['in_domain_paired_bootstrap_seed42']['m5_minus_b5']['delta_aurc'], 4, True)} (p={q3_ms['in_domain_paired_bootstrap_seed42']['m5_minus_b5']['p_value']:.3f}); M1−B5 {_fmt(q3_ms['in_domain_paired_bootstrap_seed42']['m1_minus_b5']['delta_aurc'], 4, True)} (p={q3_ms['in_domain_paired_bootstrap_seed42']['m1_minus_b5']['p_value']:.3f})"),
+        ]:
+            def _ms(d: Dict[str, Any], k: str) -> str:
+                return f"{d[k]['aurc']['mean']:.4f}±{d[k]['aurc']['std']:.4f}" if k in d else "—"
+            ms_rows.append([label, _ms(st, "surerag_set_baseline"), _ms(st, "combined_logreg"), _ms(st, "combined_monotone_logreg"), pb_txt])
+        ms_html += "<h3>7.1 Five-Seed Stability (seeds 0–4) &amp; Paired Bootstrap Significance (seed 42, negative favors first)</h3>"
+        ms_html += _table(["Benchmark / Split", "B5 SURE-RAG", "M1 LogReg", "M5 Monotone", "Paired ΔAURC (95% bootstrap p)"], ms_rows)
+        ms_html += (
+            "<p style='font-size:7.6pt;color:#475569'><i>*Note on pooled cross-fold OOF (Simpson's paradox):</i> "
+            "On HaluBench LODO, <code>M5</code> improves <b>macro 6-domain AURC</b> over <code>B5</code> "
+            "(<code>0.3417±0.0018</code> vs <code>0.3533±0.0026</code>), winning significantly on "
+            "<code>RAGTruth</code> (<code>−0.0390, p=0.015</code>) and trending lower on <code>pubmedQA</code> "
+            "(<code>−0.0308, p=0.098</code>) and <code>covidQA</code> (<code>−0.0202, p=0.096</code>); "
+            "pooling raw probabilities across differently calibrated folds reverses the sign (<code>+0.0137, p=0.030</code>) "
+            "because per-fold intercept offsets differ. Always aggregate LODO by domain. "
+            "On <code>SciFact</code> zero-shot (chunked), <code>M5</code> strongly beats <code>B5</code> and <code>M1</code> "
+            "(<code>p=0.001</code>) and ties <code>B4</code> on ranking "
+            f"(<code>Δ={sf_ms['zero_shot_chunked_paired_bootstrap_seed42']['m5_minus_b4']['delta_aurc']:+.4f}, "
+            f"p={sf_ms['zero_shot_chunked_paired_bootstrap_seed42']['m5_minus_b4']['p_value']:.3f}</code>) "
+            "while cutting 5-seed <code>Cov@0.20</code> std by 6.2× (<code>0.118 → 0.019</code>). "
+            "Leave-one-source-domain-out sensitivity shows dropping <code>RAGTruth</code> (82.2% PASS) rescues "
+            "<code>B5</code> by <code>−0.1009</code> (<code>0.4882 → 0.3873</code>), whereas <code>M5</code> spans "
+            "only <code>0.3467–0.3571</code> (range <code>0.0104</code> vs <code>B5</code> <code>0.1505</code>, "
+            "<b>14.5× narrower</b>). In DROP LODO, <code>M5</code> zeros every collinear/shortcut term and keeps "
+            "only 4 nonzero weights: <code>claim_entail_mean=+0.246</code>, <code>claim_margin_mean=+0.293</code>, "
+            "<code>claim_contra_mean=−0.279</code>, and <code>lexical_overlap_ans_docs=+0.178</code>.</p>"
+        )
+
+    fail_html = ""
+    if failures and failures.get("cases"):
+        f_rows = []
+        for c in failures["cases"]:
+            sig = []
+            if "m5_prob" in c:
+                sig.append(f"M5={c['m5_prob']:.2f}, ent={c['entail_mean']:.2f}, con={c['contra_max']:.2f}")
+            if "qwen7b_mean_logprob" in c:
+                sig.append(f"3B lp={c['qwen3b_mean_logprob']:.3f}, 7B lp={c['qwen7b_mean_logprob']:.3f}")
+            if "cross_doc_contra_max" in c:
+                sig.append(f"xdoc={c['cross_doc_contra_max']:.3f}")
+            if "max_doc_pair_jaccard" in c:
+                sig.append(f"J={c['max_doc_pair_jaccard']:.3f}")
+            f_rows.append([
+                f"<code>{html.escape(c['category'])}</code>",
+                f"<code>{html.escape(c['example_id'].replace('halubench:', 'hb:'))}</code>",
+                html.escape("; ".join(sig)),
+                html.escape(c["diagnosis"]),
+            ])
+        fail_html = "<h3>7.2 Audited Qualitative Failure-Case Taxonomy (Verbatim Raw Outputs)</h3>"
+        fail_rows_html = "".join(
+            f"<tr><td><code style='font-size:6.0pt;overflow-wrap:anywhere;word-break:break-word'>{r[0].replace('<code>', '').replace('</code>', '')}</code></td>"
+            f"<td><code style='font-size:6.1pt;overflow-wrap:anywhere;word-break:break-all'>{r[1].replace('<code>', '').replace('</code>', '')}</code></td>"
+            f"<td style='font-size:6.7pt'>{r[2]}</td>"
+            f"<td style='font-size:6.9pt;line-height:1.25'>{r[3]}</td></tr>"
+            for r in f_rows
+        )
+        fail_html += (
+            "<table style='table-layout:fixed;width:100%'>"
+            "<colgroup><col style='width:20%'><col style='width:19%'><col style='width:14%'><col style='width:47%'></colgroup>"
+            "<thead><tr><th>Failure Mode</th><th>Example ID</th><th>Key Signals</th><th>Verified Root Cause</th></tr></thead>"
+            f"<tbody>{fail_rows_html}</tbody></table>"
+        )
 
     # Section 5: Real Scientific Papers (AllenAI SciFact)
     sci_html = ""
@@ -328,8 +408,8 @@ def _build_html() -> str:
 <meta charset="utf-8" />
 <title>EvidenceShift Technical Report</title>
 <style>
-  @page {{ size: A4; margin: 11mm 13mm 11mm 13mm; }}
-  body {{ font-family: "Inter", "DejaVu Sans", Arial, sans-serif; font-size: 8.5pt; line-height: 1.32; color: #111827; margin: 0; }}
+  @page {{ size: A4; margin: 9.5mm 12mm 9.5mm 12mm; }}
+  body {{ font-family: "Inter", "DejaVu Sans", Arial, sans-serif; font-size: 8.3pt; line-height: 1.29; color: #111827; margin: 0; }}
   header {{ border-bottom: 2px solid #1e3a8a; padding-bottom: 6px; margin-bottom: 10px; }}
   h1 {{ font-size: 16.5pt; margin: 0 0 3px 0; color: #0f172a; letter-spacing: -0.02em; }}
   .subtitle {{ font-size: 9.8pt; color: #334155; margin: 0 0 4px 0; }}
@@ -339,13 +419,13 @@ def _build_html() -> str:
   p, li {{ margin: 3px 0; }}
   table {{ width: 100%; border-collapse: collapse; margin: 4px 0 7px 0; font-size: 7.4pt; page-break-inside: avoid; break-inside: avoid; }}
   th {{ background: #eff6ff; color: #0f172a; border-top: 1.5px solid #1e3a8a; border-bottom: 1px solid #93c5fd; padding: 3px 4px; text-align: left; }}
-  td {{ border-bottom: 1px solid #e2e8f0; padding: 2.5px 4px; vertical-align: top; }}
+  td {{ border-bottom: 1px solid #e2e8f0; padding: 2px 3.5px; vertical-align: top; }}
   tr:nth-child(even) td {{ background: #f8fafc; }}
   code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.2pt; background: #f1f5f9; padding: 0 2px; border-radius: 2px; }}
   .box {{ background: #f8fafc; border-left: 3px solid #1e3a8a; padding: 6px 9px; margin: 6px 0; font-size: 8.2pt; break-inside: avoid; page-break-inside: avoid; }}
   .warn {{ background: #fef2f2; border-left: 3px solid #b91c1c; padding: 6px 9px; margin: 6px 0; font-size: 8.1pt; break-inside: avoid; page-break-inside: avoid; }}
   figure {{ margin: 5px 0 7px 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }}
-  figure img {{ max-width: 100%; max-height: 205px; width: auto; height: auto; border: 1px solid #e2e8f0; border-radius: 4px; }}
+  figure img {{ max-width: 100%; max-height: 185px; width: auto; height: auto; border: 1px solid #e2e8f0; border-radius: 4px; }}
   figcaption {{ font-size: 7.4pt; color: #475569; margin-top: 2px; }}
 </style>
 </head>
@@ -357,7 +437,7 @@ def _build_html() -> str:
 </header>
 
 <div class="box">
-  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,626 real-world labeled examples</b> (<code>PatronusAI/HaluBench</code> 14,900; <code>ParticleMedia/RAGTruth</code> 17,617; <code>AllenAI SciFact</code> 1,109 expert 3-way scientific claims over 5,183 abstracts) plus a controlled <b>1,600-prompt multi-document corruption benchmark</b> with real <code>Qwen2.5</code> token log-probabilities (<code>1.5B/3B fp16</code> &amp; <code>7B 4-bit NF4</code>). Under strict group-disjoint Leave-One-Domain-Out (LODO) splits separating training, calibration threshold selection, and locked testing, we isolate six findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) domain-agnostic <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) / <code>0.3675</code> (<code>trunc+bare M5</code>) to <code>0.3403</code>, eliminating collinearity sign flips (<code>claim_entail_min = −0.99</code>); (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>SURE-RAG</code> (<code>B5</code>) and unconstrained <code>M1</code> collapse to <code>Cov=0.000</code> (AURC <code>0.4903 / 0.4582</code>), while <code>M5</code> achieves <b><code>0.3469</code> (<code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b>, within <code>0.020</code> of supervised in-domain training; (4) pairwise cross-document contradiction catches the missed-contradiction failure of prompt-only abstention (<code>33.0%</code> missed at 3B, <code>68.1%</code> at 7B-4bit); (5) unsupervised <b>z-shift (<code>M3</code>)</b> and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept-shifted domains; and (6) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
+  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,626 real-world labeled examples</b> (<code>PatronusAI/HaluBench</code> 14,900; <code>ParticleMedia/RAGTruth</code> 17,617; <code>AllenAI SciFact</code> 1,109 expert 3-way scientific claims over 5,183 abstracts) plus a controlled <b>1,600-prompt multi-document corruption benchmark</b> with real <code>Qwen2.5</code> token log-probabilities (<code>1.5B/3B fp16</code> &amp; <code>7B 4-bit NF4</code>). Under strict group-disjoint Leave-One-Domain-Out (LODO) splits separating training, calibration threshold selection, and locked testing, with 5-seed stability and paired bootstrap significance tests, we isolate six findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) domain-agnostic <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code> (5-seed mean; <code>0.3403</code> seed 42), eliminating collinearity sign flips present in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>SURE-RAG</code> (<code>B5</code>) and unconstrained <code>M1</code> collapse to <code>Cov=0.000</code> (AURC <code>0.4903 / 0.4582</code>), while <code>M5</code> achieves <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> and shrinks leave-one-source-domain-out sensitivity <b>14.5×</b> (<code>0.010</code> vs <code>0.151</code> range), matching <code>B4</code> on ranking (<code>p=0.885</code>) with 6.2× tighter coverage variance; (4) pairwise cross-document contradiction catches the missed-contradiction failure of prompt-only abstention (<code>33.0%</code> missed at 3B, <code>68.1%</code> at 7B-4bit, where audited cases suggest parametric prior override; 3B 4-bit control staged); (5) unsupervised <b>z-shift (<code>M3</code>)</b> (<code>Δ=+0.0692, p=0.002</code> on RAGTruth official test) and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept-shifted domains; and (6) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
 </div>
 
 <h2>1. Experimental Protocol &amp; Positioning</h2>
@@ -395,7 +475,12 @@ def _build_html() -> str:
 {w3_html}
 {_fig(fig_w3, "Figure 5. Verifier size (DeBERTa-v3-base 184M vs small 44M) and paired Qwen2.5 generator scale sweep (n=640 identical prompts).")}
 
-<h2>7. Summary of Negative Findings, Limitations &amp; Reproducibility</h2>
+<h2>7. Multi-Seed Stability, Paired Significance &amp; Qualitative Failure Taxonomy</h2>
+{ms_html}
+{_fig(fig_ms, "Figure 6. Left: leave-one-source-domain-out sensitivity (HaluBench → SciFact dev) — dropping prior-shifted RAGTruth rescues B5/M1 while M5 remains flat (range 0.010 vs 0.151). Right: standardized logistic weights on HaluBench DROP LODO showing collinearity sign flips in both B5 and M1.")}
+{fail_html}
+
+<h2>8. Summary of Negative Findings, Limitations &amp; Reproducibility</h2>
 <ul>
   <li><b>Unconstrained logistic regression inverts signals under collinearity:</b> enforcing semantic sign constraints (<code>M5</code>) and excluding <code>n_claims</code>/<code>ret_n_docs</code> improves cross-domain macro AURC and prevents zero-shot collapse on <code>SciFact</code> (<code>0.4582 → 0.3469</code>).</li>
   <li><b>Global <code>z-shift</code> (<code>M3</code>) and EM label-shift (<code>M6</code>) are unsafe under mixed/concept shift:</b> <code>M3</code> collapsed on mixed <code>RAGTruth OFFICIAL_TEST</code> (<code>+0.069</code> AURC) and <code>Data2txt</code> (<code>ECE=0.397</code>, <code>ΔRisk=+0.393</code>); <code>M6</code> diverged toward degenerate priors (<code>ECE</code> up to <code>0.592</code>).</li>

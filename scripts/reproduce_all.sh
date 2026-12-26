@@ -43,6 +43,9 @@ echo "[3/3] Re-generating tables, figures, and paper/research_report.pdf..."
 if [ -f experiments/make_scifact_figure.py ] && [ -f results/tables/scifact_bm25_deberta_base/summary.json ]; then
   "$PY" experiments/make_scifact_figure.py
 fi
+if [ -f experiments/make_multiseed_figure.py ] && [ -f results/tables/multiseed_significance/summary.json ]; then
+  "$PY" experiments/make_multiseed_figure.py
+fi
 if [ -f paper/build_report.py ]; then
   "$PY" paper/build_report.py
 fi

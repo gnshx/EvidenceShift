@@ -24,10 +24,10 @@ Open-corpus BM25 `Recall@5` = **`0.899` train / `0.878` dev** (`train=809`, lock
 | `combined_logreg` (`M1`) | 0.3295 | **0.250** | −0.053 | 0.4582 | 0.000 | N/A |
 | **`combined_monotone_logreg` (`M5`)** | **0.3268** | 0.227 | −0.053 | **0.3469** | **0.213** | **−0.059** |
 
-With **zero scientific-paper labels**, `B5 SURE-RAG` and unconstrained `M1` collapse to `Cov=0.000`, whereas monotone sign-constrained **`M5`** reaches **`0.3469` (`Cov@0.20=0.213`, `ΔRisk=−0.059`)** — within `0.020` of supervised in-domain training. Natural 3-way class separation on `dev`: `SUPPORT` (`ent=0.774, con=0.193, P=0.573`), `NOINFO` (`ent=0.443, con=0.253, P=0.285`), `CONTRADICT` (`ent=0.417, con=0.613, P=0.237`).
+With **zero scientific-paper labels**, `B5 SURE-RAG` and unconstrained `M1` collapse to `Cov=0.000`, whereas monotone sign-constrained **`M5`** reaches **`0.3469` (`Δ=−0.1413` vs `B5`, `p=0.001`; `Δ=−0.1074` vs `M1`, `p=0.001`; `Cov@0.20=0.213`, `ΔRisk=−0.059`)** — within `0.020` of supervised in-domain training. On ranking, `M5` ties bare `B4` NLI zero-shot (`p=0.885`) while shrinking 5-seed `Cov@0.20` std **6.2×** (`0.118 → 0.019`). Leave-one-source-domain-out sensitivity reveals dropping prior-shifted `RAGTruth` (`82.2% PASS`) rescues `B5` (`0.4882 → 0.3873`), whereas `M5` stays flat (`0.3467–0.3571`, **14.5× narrower range** than `B5`). Natural 3-way class separation on `dev`: `SUPPORT` (`ent=0.774, con=0.193, P=0.573`), `NOINFO` (`ent=0.443, con=0.253, P=0.285`), `CONTRADICT` (`ent=0.417, con=0.613, P=0.237`).
 
 ### 1. HaluBench 2×2 Truncation × Hypothesis Ablation + Adaptive Routing (`n=500/domain`, `DeBERTa-v3-base`, AURC ↓)
-Direct tokenizer auditing exposed silent 512-token truncation (`covidQA` 100%, `FinanceBench` 44.8%, `RAGTruth` 24.8%) and unconstrained L2 collinearity sign flips (`claim_entail_min = −0.99` vs `claim_entail_mean = +0.58`, plus `n_claims` prior shortcut). Adding **sliding-window chunking**, a **domain-agnostic adaptive hypothesis router** (`len(words) ≤ 10` & non-array repr), and **sign-constrained monotone logistic regression (`M5`)** cuts 6-domain macro AURC from **`0.3740`** (`trunc+bare M1`) / **`0.3675`** (`trunc+bare M5`) → **`0.3403`** (`covidQA` `0.4019 → 0.3176`, `RAGTruth` `0.2154 → 0.1290`, `pubmedQA` `0.3380 → 0.3072`).
+Direct tokenizer auditing exposed silent 512-token truncation (`covidQA` 100%, `FinanceBench` 44.8%, `RAGTruth` 24.8%) and collinearity sign flips in **both** `M1` and `B5 SURE-RAG` (e.g., DROP LODO: `claim_entail_min = −0.985` / `−0.616`, `claim_neutral_mean = +0.005` / `+0.274`, `n_claims = +0.134`). Adding **sliding-window chunking**, a **domain-agnostic adaptive hypothesis router** (`len(words) ≤ 10` & non-array repr), and **sign-constrained monotone logistic regression (`M5`)** cuts 6-domain macro AURC from **`0.3740`** (`trunc+bare M1`) / **`0.3675`** (`trunc+bare M5`) → **`0.3417 ± 0.0018`** (5-seed mean; `0.3403` seed 42; `RAGTruth` `−0.0390, p=0.015` vs `B5`), shrinking DROP LODO to 4 nonzero weights (`entail_mean`, `margin_mean`, `contra_mean`, `ans_lex_ovlp`).
 
 ### 2. Paired `Qwen2.5` Scale Sweep (`n=640` identical prompts, `k=3` uniform docs, real logprobs)
 | Model | Precision | Missing Abst. | Contradiction Abst. | False Abst. (valid docs) | `B2` Logprob AURC | `B5` SURE-RAG | `M1` LogReg | `M5` Monotone | `M5` ECE |
@@ -36,16 +36,17 @@ Direct tokenizer auditing exposed silent 512-token truncation (`covidQA` 100%, `
 | `Qwen2.5-3B` | `fp16` | **95.0%** | **68.8%** | 49.7% | **0.3857** | 0.2563 | 0.2436 | **0.2429** | 0.0856 |
 | `Qwen2.5-7B` | `4bit-nf4` | 90.0% | **31.9%** | **25.6%** | 0.4180 | 0.2453 | 0.2460 | **0.2363** | **0.0644** |
 
-Scaling fixes over-refusal (`61.2% → 25.6%`) **yet creates a high-confidence contradiction blind spot** (`7B-4bit` answered `68.1%` of directly conflicting documents, `mean_logprob = −0.056` to `−0.131`; `107/160` missed even under a broad regex). *Caveat: `7B` ran in 4-bit NF4 vs `fp16` for `1.5B/3B`.*
+Scaling fixes over-refusal (`61.2% → 25.6%`) **yet creates a high-confidence contradiction blind spot** (`7B-4bit` answered `68.1%` of directly conflicting documents, `mean_logprob = −0.056` to `−0.131`; `107/160` missed even under a broad regex). Audited paired prompts (`1994 vs 1999`, `5 Oct 1910 vs 1915`) suggest parametric prior override, with `cross_doc_contra_max > 0.997`. *Caveat: `7B` ran in 4-bit NF4 vs `fp16` for `1.5B/3B`; `evidenceshift-w4-3b-4bit-t4` is staged to decouple quantization from scale.*
 
 ### 3. Verifier Scale (`DeBERTa-v3-base` 184M vs `cross-encoder/nli-deberta-v3-small` 44M)
 - **HaluBench (`chunk+adaptive`, `M5` AURC ↓):** `base` beats `small` on `covidQA` (`0.3176` vs `0.4021`), `halueval` (`0.3197` vs `0.4696`), `pubmedQA` (`0.3072` vs `0.4010`), `DROP` (`0.4598` vs `0.4842`), `FinanceBench` (`0.5085` vs `0.5149`). (`small M5` won only on `RAGTruth`: `0.0872` vs `0.1290`.)
 - **RAGTruth (`3k small` vs `17,617 base`, strict policy):** `base` wins every split — `OFFICIAL_TEST` (`0.1512` vs `0.2135`), `Data2txt` (`0.5398` vs `0.5782`, where `small` inverted `AUC(-con)=0.406` on structured JSON), `QA` (`0.1418` vs `0.1587`), `Summary` (`0.1744` vs `0.1835`).
 
 ### 4. Negative Findings & Failure Modes
-- **Unsupervised `z-shift` (`M3`) collapses under mixed/inverted priors:** `RAGTruth OFFICIAL_TEST` AURC `0.1512 → 0.2204`; `Data2txt` `ECE=0.3968`, `ΔRisk@0.10=+0.393`.
+- **Unsupervised `z-shift` (`M3`) collapses under mixed/inverted priors:** `RAGTruth OFFICIAL_TEST` `M3−M5 = +0.0692` (`p=0.002`, `0.1512 → 0.2204`); `Data2txt` `M3−M5 = +0.0286` (`p=0.002`), `ECE=0.3968`, `ΔRisk@0.10=+0.393`.
 - **Unsupervised EM label-shift (`M6`) diverges under concept shift:** `ECE` blew up to `0.500–0.592` on HaluBench and `0.296–0.314` on RAGTruth.
-- **`FinanceBench` synthetic-contradiction artifact:** mutated copies produce `0.952–0.987` pairwise Jaccard vs `0.095–0.328` non-contradictory and double BM25 `ret_gap` (`8.04` vs `4.27`), causing worse-than-random LODO (`0.54–0.56`).
+- **`FinanceBench` synthetic-contradiction artifact & template false positives:** mutated copies yield `0.952–0.987` pairwise Jaccard vs `0.095–0.328` non-contradictory (`id_01777` inserts a single `'not'` already present → `Jaccard=1.000`), while consecutive-year SEC income-tax tables (`id_04151`, `normal`) trigger `cross_doc_contra_max=0.995`.
+- **Audited `SciFact` error modes:** entity-binding mismatch (`1336`, `CONTRADICT`), mortality→life-quality over-generalization (`870`, `NOINFO`, `entail=0.996`), and implicit negation interference (`501`, `SUPPORT`, `contra=0.941`). Full verbatim taxonomy: `results/tables/failure_taxonomy/summary.json`.
 - **Label-definition sensitivity (`implicit_true`, 650 flipped RAGTruth rows):** relaxing `implicit_true → 1` shifts `QA` positive rate `0.704 → 0.771`, drops apparent AURC by `~0.04` (`0.1418 → 0.1020`), and flips `ΔRisk` (`+0.054 → +0.011`).
 
 ## Repository Structure
@@ -56,11 +57,11 @@ EvidenceShift/
 ├── docs/                         # RESEARCH_SPEC.md, DATASET_AUDIT.md, SESSION_STATE.md
 ├── src/evidenceshift/            # data/, retrieval/, generation/, verification/, calibration/, thermal.py, grading.py
 ├── evaluation/                   # Tie-invariant O(N log N) AURC, ECE/Brier, locked-risk evaluation, CIs
-├── experiments/                  # Dataset prep, GPU runners, tmux orchestrators, Week 2/3 evaluation CLIs
+├── experiments/                  # Dataset prep, GPU runners, tmux orchestrators, multi-seed & failure CLIs
 ├── notebooks/                    # Kaggle Tesla T4 self-contained kernel builders (`nahiwin`)
 ├── scripts/reproduce_all.sh      # One-command CPU / GPU reproduction
 ├── paper/                        # build_report.py, research_report.html, research_report.pdf
-├── results/                      # tables/ (summaries & WEEK2_SUMMARY.md), figures/ (5 PNGs)
+├── results/                      # tables/ (summaries, multiseed_significance/, failure_taxonomy/), figures/ (6 PNGs)
 └── tests/                        # 30 CPU-safe unit & leakage-guard tests
 ```
 
