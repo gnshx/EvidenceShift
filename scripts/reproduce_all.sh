@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# EvidenceShift one-command reproducibility script.
+# Mode "cpu": runs unit tests + all CPU evaluations + report/PDF from cached features.
+# Mode "gpu": additionally downloads raw datasets and regenerates GPU features (CUDA required).
+
+MODE="${1:-cpu}"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PY="${PYTHON_BIN:-python3}"
+
+cd "$REPO_DIR"
+export PYTHONPATH="src:."
+
+echo "[1/3] Running CPU-safe unit & leakage-guard test suite..."
+"$PY" -m pytest -q
+
+if [ "$MODE" = "gpu" ]; then
+  echo "[2/3] Preparing raw datasets & extracting GPU features..."
+  "$PY" experiments/prepare_datasets.py --output-dir data/raw --datasets halubench ragtruth
+  "$PY" experiments/run_gpu_pipeline.py \
+    --config configs/default.yaml --dataset halubench \
+    --halubench-parquet data/raw/halubench/test-00000-of-00001.parquet \
+    --max-per-domain 500 --batch-size 32 --chunk-long-premises --hypothesis-mode adaptive \
+    --output results/raw/hb_500_chunked_adaptive.jsonl
+  "$PY" experiments/run_corruption_gen_pipeline.py \
+    --config configs/default.yaml \
+    --halubench-parquet data/raw/halubench/test-00000-of-00001.parquet \
+    --domains FinanceBench pubmedQA DROP halueval \
+    --max-base-per-domain 100 --max-doc-chars 4500 \
+    --generator-id Qwen/Qwen2.5-3B-Instruct --gen-dtype float16 --max-new-tokens 64 \
+    --hypothesis-mode adaptive --batch-size 32 \
+    --gen-output results/raw/qwen3b_corruptions_gen.jsonl \
+    --output results/raw/qwen3b_corruptions_features.jsonl
+  "$PY" experiments/run_gpu_pipeline.py \
+    --config configs/default.yaml --dataset ragtruth \
+    --max-per-domain 0 --batch-size 64 \
+    --output results/raw/ragtruth_full_deberta_base.jsonl
+fi
+
+echo "[3/3] Re-generating tables, figures, and paper/research_report.pdf..."
+"$PY" experiments/make_week2_report.py
+if [ -f experiments/make_scifact_figure.py ] && [ -f results/tables/scifact_bm25_deberta_base/summary.json ]; then
+  "$PY" experiments/make_scifact_figure.py
+fi
+if [ -f paper/build_report.py ]; then
+  "$PY" paper/build_report.py
+fi
+echo "DONE (mode=$MODE)"

@@ -1,0 +1,77 @@
+# EvidenceShift
+
+**Can lightweight evidence-aware abstention stay reliable on domains it has never seen?**
+
+EvidenceShift is a reproducible experimental research repository studying **cross-domain evidence sufficiency, hallucination risk, and selective abstention calibration** in Retrieval-Augmented Generation (RAG). Full technical report: [paper/research_report.pdf](paper/research_report.pdf).
+
+> **Portfolio positioning:**
+> 1. Systems serving — [InferenceForge](https://github.com/gnshx/InferenceForge)
+> 2. Adaptive escalation routing — [FeedbackRAG](https://github.com/gnshx/Agentic-RAG-with-Multilevel-Feedback)
+> 3. Cross-domain abstention reliability — **EvidenceShift** (this repo)
+
+## Headline Verified Findings (33,626 Real-World Examples + 3-Scale Paired Sweep)
+
+*All metrics come from strict group-disjoint Leave-One-Domain-Out (LODO) splits (`train` weights → `cal` temperature & threshold τ → locked `test`). Zero mock numbers.*
+
+### 0. Real Scientific Papers: `AllenAI SciFact` (Zero Synthetic Mutation, `5,183` Abstracts)
+Open-corpus BM25 `Recall@5` = **`0.899` train / `0.878` dev** (`train=809`, locked `dev=300`: `SUPPORT=124`, `CONTRADICT=64`, `NOINFO=112`).
+
+| Method | In-Dom AURC ↓ | In-Dom Cov@0.20 | In-Dom ΔRisk | Zero-Shot `HaluBench → SciFact` AURC ↓ | ZS Cov@0.20 | ZS ΔRisk |
+|---|---:|---:|---:|---:|---:|---:|
+| `always_answer` | 0.5867 | 0.000 | N/A | — | — | — |
+| `retrieval_score` (`B3`) | 0.4613 | 0.000 | N/A | 0.7336 | 0.000 | N/A |
+| `surerag_set_baseline` (`B5`) | 0.3308 | 0.193 | −0.079 | 0.4903 | 0.000 | N/A |
+| `combined_logreg` (`M1`) | 0.3295 | **0.250** | −0.053 | 0.4582 | 0.000 | N/A |
+| **`combined_monotone_logreg` (`M5`)** | **0.3268** | 0.227 | −0.053 | **0.3469** | **0.213** | **−0.059** |
+
+With **zero scientific-paper labels**, `B5 SURE-RAG` and unconstrained `M1` collapse to `Cov=0.000`, whereas monotone sign-constrained **`M5`** reaches **`0.3469` (`Cov@0.20=0.213`, `ΔRisk=−0.059`)** — within `0.020` of supervised in-domain training. Natural 3-way class separation on `dev`: `SUPPORT` (`ent=0.774, con=0.193, P=0.573`), `NOINFO` (`ent=0.443, con=0.253, P=0.285`), `CONTRADICT` (`ent=0.417, con=0.613, P=0.237`).
+
+### 1. HaluBench 2×2 Truncation × Hypothesis Ablation + Adaptive Routing (`n=500/domain`, `DeBERTa-v3-base`, AURC ↓)
+Direct tokenizer auditing exposed silent 512-token truncation (`covidQA` 100%, `FinanceBench` 44.8%, `RAGTruth` 24.8%) and unconstrained L2 collinearity sign flips (`claim_entail_min = −0.99` vs `claim_entail_mean = +0.58`, plus `n_claims` prior shortcut). Adding **sliding-window chunking**, a **domain-agnostic adaptive hypothesis router** (`len(words) ≤ 10` & non-array repr), and **sign-constrained monotone logistic regression (`M5`)** cuts 6-domain macro AURC from **`0.3740`** (`trunc+bare M1`) / **`0.3675`** (`trunc+bare M5`) → **`0.3403`** (`covidQA` `0.4019 → 0.3176`, `RAGTruth` `0.2154 → 0.1290`, `pubmedQA` `0.3380 → 0.3072`).
+
+### 2. Paired `Qwen2.5` Scale Sweep (`n=640` identical prompts, `k=3` uniform docs, real logprobs)
+| Model | Precision | Missing Abst. | Contradiction Abst. | False Abst. (valid docs) | `B2` Logprob AURC | `B5` SURE-RAG | `M1` LogReg | `M5` Monotone | `M5` ECE |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Qwen2.5-1.5B` | `fp16` | 77.5% | 54.4% | 61.2% | 0.4910 | 0.2786 | **0.2549** | 0.2647 | 0.1165 |
+| `Qwen2.5-3B` | `fp16` | **95.0%** | **68.8%** | 49.7% | **0.3857** | 0.2563 | 0.2436 | **0.2429** | 0.0856 |
+| `Qwen2.5-7B` | `4bit-nf4` | 90.0% | **31.9%** | **25.6%** | 0.4180 | 0.2453 | 0.2460 | **0.2363** | **0.0644** |
+
+Scaling fixes over-refusal (`61.2% → 25.6%`) **yet creates a high-confidence contradiction blind spot** (`7B-4bit` answered `68.1%` of directly conflicting documents, `mean_logprob = −0.056` to `−0.131`; `107/160` missed even under a broad regex). *Caveat: `7B` ran in 4-bit NF4 vs `fp16` for `1.5B/3B`.*
+
+### 3. Verifier Scale (`DeBERTa-v3-base` 184M vs `cross-encoder/nli-deberta-v3-small` 44M)
+- **HaluBench (`chunk+adaptive`, `M5` AURC ↓):** `base` beats `small` on `covidQA` (`0.3176` vs `0.4021`), `halueval` (`0.3197` vs `0.4696`), `pubmedQA` (`0.3072` vs `0.4010`), `DROP` (`0.4598` vs `0.4842`), `FinanceBench` (`0.5085` vs `0.5149`). (`small M5` won only on `RAGTruth`: `0.0872` vs `0.1290`.)
+- **RAGTruth (`3k small` vs `17,617 base`, strict policy):** `base` wins every split — `OFFICIAL_TEST` (`0.1512` vs `0.2135`), `Data2txt` (`0.5398` vs `0.5782`, where `small` inverted `AUC(-con)=0.406` on structured JSON), `QA` (`0.1418` vs `0.1587`), `Summary` (`0.1744` vs `0.1835`).
+
+### 4. Negative Findings & Failure Modes
+- **Unsupervised `z-shift` (`M3`) collapses under mixed/inverted priors:** `RAGTruth OFFICIAL_TEST` AURC `0.1512 → 0.2204`; `Data2txt` `ECE=0.3968`, `ΔRisk@0.10=+0.393`.
+- **Unsupervised EM label-shift (`M6`) diverges under concept shift:** `ECE` blew up to `0.500–0.592` on HaluBench and `0.296–0.314` on RAGTruth.
+- **`FinanceBench` synthetic-contradiction artifact:** mutated copies produce `0.952–0.987` pairwise Jaccard vs `0.095–0.328` non-contradictory and double BM25 `ret_gap` (`8.04` vs `4.27`), causing worse-than-random LODO (`0.54–0.56`).
+- **Label-definition sensitivity (`implicit_true`, 650 flipped RAGTruth rows):** relaxing `implicit_true → 1` shifts `QA` positive rate `0.704 → 0.771`, drops apparent AURC by `~0.04` (`0.1418 → 0.1020`), and flips `ΔRisk` (`+0.054 → +0.011`).
+
+## Repository Structure
+
+```text
+EvidenceShift/
+├── configs/                      # Default & experiment YAML configs
+├── docs/                         # RESEARCH_SPEC.md, DATASET_AUDIT.md, SESSION_STATE.md
+├── src/evidenceshift/            # data/, retrieval/, generation/, verification/, calibration/, thermal.py, grading.py
+├── evaluation/                   # Tie-invariant O(N log N) AURC, ECE/Brier, locked-risk evaluation, CIs
+├── experiments/                  # Dataset prep, GPU runners, tmux orchestrators, Week 2/3 evaluation CLIs
+├── notebooks/                    # Kaggle Tesla T4 self-contained kernel builders (`nahiwin`)
+├── scripts/reproduce_all.sh      # One-command CPU / GPU reproduction
+├── paper/                        # build_report.py, research_report.html, research_report.pdf
+├── results/                      # tables/ (summaries & WEEK2_SUMMARY.md), figures/ (5 PNGs)
+└── tests/                        # 30 CPU-safe unit & leakage-guard tests
+```
+
+## Quick Reproduction
+
+```bash
+# Run all 30 CPU-safe unit & leakage-guard tests + rebuild summaries, figures & PDF
+bash scripts/reproduce_all.sh cpu
+
+# Full GPU reproduction (CUDA required; downloads HaluBench + RAGTruth)
+bash scripts/reproduce_all.sh gpu
+```
+
+*Note: Raw bulk JSONLs and frozen datasets (with SHA-256 manifests) are archived on Tailnet (`cse@100.72.40.1:/home/cse/EvidenceShift`).*

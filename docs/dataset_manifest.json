@@ -1,0 +1,31 @@
+{
+  "datasets": {
+    "halubench": {
+      "file": "data/raw/halubench/test-00000-of-00001.parquet",
+      "sha256": "c7e9cf966085ffae88d2947744418a05a26ea94380c35c238b9fc12ecb874cdc",
+      "stats": {
+        "input_rows": 14900,
+        "after_domain_filter": 14900,
+        "dropped_empty": 0,
+        "kept_examples": 14900
+      },
+      "n_examples": 14900
+    },
+    "ragtruth": {
+      "source_info_sha256": "0dffc26ea9f3c1c3d7c7e8336b56ef1646e3cec876edffcca3c9c624d12d578b",
+      "response_sha256": "e4c2e4ac24fff676d8984cc61c35d791612fadc58015335d97dd632375e18073",
+      "stats": {
+        "sources_loaded": 2965,
+        "responses_seen": 17790,
+        "dropped_missing_source": 0,
+        "dropped_task_filter": 0,
+        "dropped_split_filter": 0,
+        "dropped_bad_quality": 173,
+        "dropped_empty_response": 0,
+        "implicit_true_only_count": 650,
+        "kept_examples": 17617
+      },
+      "n_examples": 17617
+    }
+  }
+}

@@ -1,0 +1,52 @@
+seed: 42
+
+datasets:
+  ragtruth:
+    raw_dir: data/raw/ragtruth
+    exclude_bad_quality: true
+    count_implicit_true_as_unsupported: true
+  halubench:
+    raw_dir: data/raw/halubench
+    cache_repo: PatronusAI/HaluBench
+    parquet_filename: data/test-00000-of-00001.parquet
+
+retrieval:
+  backend: bm25
+  top_k: 5
+  k1: 1.5
+  b: 0.75
+
+generation:
+  backend: hf_transformers
+  model_id: Qwen/Qwen2.5-3B-Instruct
+  max_new_tokens: 128
+  temperature: 0.0
+  do_sample: false
+  dtype: bfloat16
+  device_map: auto
+
+verification:
+  backend: hf_nli
+  model_id: MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli
+  max_length: 512
+  batch_size: 16
+  max_claims: 12
+
+calibration:
+  method: logreg_temp
+  C: 1.0
+  target_risk_alpha: 0.10
+  use_domain_zshift: false
+  cal_fraction: 0.20
+  test_fraction: 0.20
+  n_bootstrap: 1000
+  n_ece_bins: 10
+
+corruptions:
+  conditions:
+    - normal
+    - missing_evidence
+    - distractor_docs
+    - contradictory_evidence
+  n_distractors: 2
+  seed: 42

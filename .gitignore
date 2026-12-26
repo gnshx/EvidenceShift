@@ -1,0 +1,37 @@
+# Python / packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+
+# Secrets & env
+.env
+.env.*
+*access_token*
+*.pem
+*.key
+
+# Raw datasets & model caches
+data/raw/
+data/processed/
+*.parquet
+*.jsonl.gz
+*.safetensors
+*.bin
+*.pt
+*.pth
+
+# Run artifacts (publish curated summaries/figures; keep bulk raw JSONLs & base64 bundles out of git)
+results/raw/*.jsonl
+results/raw/*.log
+results/raw/*.csv
+results/raw/*.exit
+results/kaggle_*/
+notebooks/kaggle_*/
+paper/research_report.html
+*.log
+.DS_Store
