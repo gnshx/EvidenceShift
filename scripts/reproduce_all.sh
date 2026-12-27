@@ -52,6 +52,12 @@ fi
 if [ -f experiments/make_natural_conflicts_figure.py ] && [ -f results/tables/natural_conflicts/summary.json ]; then
   "$PY" experiments/make_natural_conflicts_figure.py
 fi
+if [ -f experiments/evaluate_w5_crossfamily.py ] && [ -f results/kaggle_w5/outputs/raw/qwen7b_4bit_conflict_prompt.jsonl ]; then
+  "$PY" experiments/evaluate_w5_crossfamily.py
+fi
+if [ -f experiments/make_w5_figure.py ] && [ -f results/tables/w5_crossfamily_cot/summary.json ]; then
+  "$PY" experiments/make_w5_figure.py
+fi
 if [ -f paper/build_report.py ]; then
   "$PY" paper/build_report.py
 fi

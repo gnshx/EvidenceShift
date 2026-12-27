@@ -1,5 +1,10 @@
 # EvidenceShift
 
+[![CI](https://github.com/gnshx/EvidenceShift/actions/workflows/ci.yml/badge.svg)](https://github.com/gnshx/EvidenceShift/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](pyproject.toml)
+[![Report PDF](https://img.shields.io/badge/Report-PDF-red.svg)](paper/research_report.pdf)
+
 **Can lightweight evidence-aware abstention stay reliable on domains it has never seen?**
 
 EvidenceShift is a reproducible experimental research repository studying **cross-domain evidence sufficiency, hallucination risk, and selective abstention calibration** in Retrieval-Augmented Generation (RAG). Full technical report: [paper/research_report.pdf](paper/research_report.pdf).
