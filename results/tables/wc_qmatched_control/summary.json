@@ -1,0 +1,52 @@
+{
+  "n_pos": 190,
+  "n_neg": 190,
+  "n_unique_article_groups": 98,
+  "n_scifact_consistent_pairs": 31,
+  "shortcuts_qmatched": {
+    "doc_pair_jaccard": {
+      "auroc": 0.8788,
+      "group_ci95_low": 0.8255,
+      "group_ci95_high": 0.9256,
+      "tpr_05": 0.0421,
+      "fpr_05": 0.0,
+      "pos_mean": 0.2035,
+      "neg_mean": 0.0811
+    },
+    "q_doc_relevance_min": {
+      "auroc": 0.8949,
+      "group_ci95_low": 0.8436,
+      "group_ci95_high": 0.9371,
+      "tpr_05": 0.5842,
+      "fpr_05": 0.0421,
+      "pos_mean": 0.5143,
+      "neg_mean": 0.1659
+    }
+  },
+  "verifiers": {
+    "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli": {
+      "auroc": 0.8232,
+      "group_ci95_low": 0.7548,
+      "group_ci95_high": 0.8869,
+      "tpr_05": 0.5947,
+      "fpr_05": 0.1211,
+      "pos_mean": 0.6017,
+      "neg_mean": 0.1354,
+      "scifact_consistent_fpr_05": 0.129,
+      "scifact_consistent_mean_contra": 0.1715,
+      "elapsed_s": 12.9
+    },
+    "cross-encoder/nli-deberta-v3-small": {
+      "auroc": 0.5152,
+      "group_ci95_low": 0.4313,
+      "group_ci95_high": 0.6017,
+      "tpr_05": 0.6053,
+      "fpr_05": 0.5789,
+      "pos_mean": 0.6085,
+      "neg_mean": 0.5702,
+      "scifact_consistent_fpr_05": 0.0645,
+      "scifact_consistent_mean_contra": 0.0737,
+      "elapsed_s": 9.0
+    }
+  }
+}
