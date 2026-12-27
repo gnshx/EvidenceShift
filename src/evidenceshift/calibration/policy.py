@@ -45,11 +45,21 @@ def select_threshold_cal(
     mode: PolicyMode = "empirical",
     delta: float = 0.05,
     min_answered: int = 1,
+    bonferroni_adjust: bool = False,
 ) -> AbstentionDecision:
     """Choose the lowest threshold ``tau`` (highest coverage) meeting target risk on ``cal``.
 
     If no threshold achieves the target risk bound, returns ``threshold = inf``
     and ``abstain_all = True`` rather than silently selecting an unsafe cutoff.
+
+    Important statistical note: when ``mode="clopper_pearson"`` and
+    ``bonferroni_adjust=False`` (default), the bound is *pointwise* at each
+    candidate threshold and does **not** provide a simultaneous finite-sample
+    risk guarantee after searching over multiple candidate thresholds. Set
+    ``bonferroni_adjust=True`` to divide ``delta`` by the number of candidate
+    thresholds (conservative simultaneous control on IID data), or evaluate the
+    selected threshold on an independent certification split. Neither approach
+    guarantees risk control under distribution or domain shift.
     """
     probs = np.asarray(cal_probs, dtype=np.float64)
     y = np.asarray(cal_y, dtype=np.int64)
@@ -73,6 +83,7 @@ def select_threshold_cal(
 
     # Sweep unique candidate thresholds from lowest (max coverage) to highest (strictest)
     candidates = np.unique(probs)
+    eff_delta = float(delta) / max(1, len(candidates)) if bonferroni_adjust else float(delta)
     for tau in candidates:
         mask = probs >= tau
         n_ans = int(mask.sum())
@@ -94,7 +105,7 @@ def select_threshold_cal(
                     abstain_all=False,
                 )
         elif mode == "clopper_pearson":
-            upper = clopper_pearson_upper(n_err, n_ans, delta=delta)
+            upper = clopper_pearson_upper(n_err, n_ans, delta=eff_delta)
             if upper <= target_risk:
                 return AbstentionDecision(
                     threshold=float(tau),
@@ -138,6 +149,7 @@ class AbstentionPolicy:
         mode: PolicyMode = "empirical",
         delta: float = 0.05,
         min_answered: int = 1,
+        bonferroni_adjust: bool = False,
     ) -> "AbstentionPolicy":
         return cls(
             select_threshold_cal(
@@ -147,6 +159,7 @@ class AbstentionPolicy:
                 mode=mode,
                 delta=delta,
                 min_answered=min_answered,
+                bonferroni_adjust=bonferroni_adjust,
             )
         )
 

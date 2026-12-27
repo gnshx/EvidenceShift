@@ -13,6 +13,7 @@ from evaluation.metrics import (
     compute_risk_coverage_curve,
     evaluate_locked_threshold,
     paired_bootstrap_ci,
+    paired_group_bootstrap_ci,
 )
 
 
@@ -61,3 +62,13 @@ def test_ece_brier_zero_coverage_and_bootstrap() -> None:
         compute_aurc, np.array([0.9, 0.7, 0.4, 0.1]), np.array([1, 1, 0, 0]), n_bootstrap=100, seed=0
     )
     assert lo <= pt <= hi
+
+    gpt, glo, ghi = paired_group_bootstrap_ci(
+        compute_aurc,
+        np.array([0.9, 0.85, 0.7, 0.65, 0.4, 0.35, 0.1, 0.05]),
+        np.array([1, 1, 1, 1, 0, 0, 0, 0]),
+        groups=["a", "a", "b", "b", "c", "c", "d", "d"],
+        n_bootstrap=100,
+        seed=0,
+    )
+    assert glo <= gpt <= ghi

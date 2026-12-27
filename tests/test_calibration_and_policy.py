@@ -31,9 +31,13 @@ def test_select_threshold_cal_conservatism_and_unreachable_risk() -> None:
 
     emp = select_threshold_cal(probs, y, target_risk=0.05, mode="empirical")
     cp = select_threshold_cal(probs, y, target_risk=0.05, mode="clopper_pearson")
+    cp_bonf = select_threshold_cal(
+        probs, y, target_risk=0.05, mode="clopper_pearson", bonferroni_adjust=True
+    )
     assert not emp.abstain_all
     assert emp.cal_risk == 0.0
     assert cp.threshold >= emp.threshold
+    assert cp_bonf.threshold >= cp.threshold
 
     impossible = select_threshold_cal(
         np.array([0.5, 0.6]), np.array([0, 0]), target_risk=0.05, mode="empirical"

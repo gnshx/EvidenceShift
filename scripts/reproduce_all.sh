@@ -36,6 +36,30 @@ if [ "$MODE" = "gpu" ]; then
     --config configs/default.yaml --dataset ragtruth \
     --max-per-domain 0 --batch-size 64 \
     --output results/raw/ragtruth_full_deberta_base.jsonl
+  if [ -d data/raw/scifact/data ]; then
+    "$PY" experiments/run_scifact_eval.py \
+      --data-dir data/raw/scifact/data \
+      --output-jsonl results/raw/scifact_bm25_deberta_base.jsonl \
+      --output-dir results/tables/scifact_bm25_deberta_base \
+      --top-k 5 --batch-size 32 --bf16 \
+      --source-halubench-jsonl results/raw/hb_500_chunked_adaptive.jsonl
+  fi
+  if [ -f data/raw/wikicontradict/WikiContradict_dataset_v1_rag_qa.csv ] && [ -f data/raw/faitheval_inconsistent/test-00000-of-00001.parquet ]; then
+    "$PY" experiments/run_natural_conflicts_eval.py \
+      --wikicontradict-csv data/raw/wikicontradict/WikiContradict_dataset_v1_rag_qa.csv \
+      --faitheval-parquet data/raw/faitheval_inconsistent/test-00000-of-00001.parquet \
+      --fe-max-per-subset 150 --batch-size 32 --bf16 \
+      --output-dir results/tables/natural_conflicts
+    "$PY" experiments/run_wikicontradict_claim_isolation.py \
+      --wikicontradict-csv data/raw/wikicontradict/WikiContradict_dataset_v1_rag_qa.csv \
+      --batch-size 32 --bf16 \
+      --output-dir results/tables/wc_claim_isolation
+    "$PY" experiments/run_wc_claim_extraction.py \
+      --wikicontradict-csv data/raw/wikicontradict/WikiContradict_dataset_v1_rag_qa.csv \
+      --extractor-id Qwen/Qwen2.5-1.5B-Instruct \
+      --max-new-tokens 40 --batch-size 32 --bf16 --max-temp-c 0 \
+      --output-dir results/tables/wc_entity_claims
+  fi
 fi
 
 echo "[3/3] Re-generating tables, figures, and paper/research_report.pdf..."

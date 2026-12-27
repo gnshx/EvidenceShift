@@ -204,3 +204,44 @@ def paired_bootstrap_ci(
     lo = float(np.nanpercentile(samples, 100.0 * alpha))
     hi = float(np.nanpercentile(samples, 100.0 * (1.0 - alpha)))
     return point, lo, hi
+
+
+def paired_group_bootstrap_ci(
+    metric_fn: Callable[[np.ndarray, np.ndarray], float],
+    scores: np.ndarray,
+    y_true: np.ndarray,
+    groups: List[str] | np.ndarray,
+    n_bootstrap: int = 1000,
+    ci: float = 0.95,
+    seed: int = 42,
+) -> Tuple[float, float, float]:
+    """Cluster/group-level percentile bootstrap CI resampling whole ``groups`` with replacement.
+
+    Use this instead of row-level ``paired_bootstrap_ci`` whenever multiple examples
+    share a source document, article, or question to avoid understating uncertainty.
+    """
+    s = np.asarray(scores, dtype=np.float64)
+    y = np.asarray(y_true, dtype=np.int64)
+    g = np.asarray(groups)
+    if s.shape[0] != y.shape[0] or g.shape[0] != y.shape[0]:
+        raise ValueError("scores, y_true, and groups must have equal length")
+
+    point = float(metric_fn(s, y))
+    uniq_groups = np.unique(g)
+    if n_bootstrap <= 0 or len(uniq_groups) < 2:
+        return point, point, point
+
+    # Precompute index slices per cluster for fast resampling
+    group_indices = [np.flatnonzero(g == ug) for ug in uniq_groups]
+    rng = np.random.default_rng(seed)
+    n_g = len(group_indices)
+    samples = np.empty(n_bootstrap, dtype=np.float64)
+    for b in range(n_bootstrap):
+        chosen = rng.integers(0, n_g, size=n_g)
+        idx = np.concatenate([group_indices[c] for c in chosen])
+        samples[b] = float(metric_fn(s[idx], y[idx]))
+
+    alpha = (1.0 - ci) / 2.0
+    lo = float(np.nanpercentile(samples, 100.0 * alpha))
+    hi = float(np.nanpercentile(samples, 100.0 * (1.0 - alpha)))
+    return point, lo, hi
