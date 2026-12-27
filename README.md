@@ -50,6 +50,7 @@ Direct tokenizer auditing exposed silent 512-token truncation (`covidQA` 100%, `
 | `FaithEval-inconsistent` (10 dom., `n=1,500`) | 0.895 | **0.599** | 0.209 |
 
 - **Hard-BM25 AUROC:** `DeBERTa-base` **`0.8149`** *(vs lexical `Jaccard = 0.7985`, only `+0.016` margin!)*; `DeBERTa-small` **`0.5043` (random chance!)** due to 59.0% false alarms. Across `FaithEval`, `base` ranges from `SQuAD 82.0%` down to `TextbookQA 22.0%` (`small`: `6.0%`). Once conflicting claims are isolated (`same_ans`), recall hits `93.7–98.4%`.
+- **Negative result — naive sentence-pair isolation hurts:** On `WikiContradict` (`n=190` vs `190` hard BM25 non-conflicts, zero gold answers), `q_top1_sent` / `q_top2_sent_max` / `all_sent_pairs_max` drop `DeBERTa-base` AUROC from **`0.8149` → `0.6717 / 0.7156 / 0.7222`** (`FPR` up to `40.5%`) and invert `DeBERTa-small` below random (`0.5043 → 0.3577–0.3907`, `FPR 67–82%`). Dropping document context strips entity anchors; conflict detection requires entity-resolved answer extraction, not raw sentence chopping.
 
 ### 4. Verifier Scale (`DeBERTa-v3-base` 184M vs `cross-encoder/nli-deberta-v3-small` 44M)
 - **HaluBench (`chunk+adaptive`, `M5` AURC ↓):** `base` beats `small` on `covidQA` (`0.3176` vs `0.4021`), `halueval` (`0.3197` vs `0.4696`), `pubmedQA` (`0.3072` vs `0.4010`), `DROP` (`0.4598` vs `0.4842`), `FinanceBench` (`0.5085` vs `0.5149`). (`small M5` won only on `RAGTruth`: `0.0872` vs `0.1290`.)

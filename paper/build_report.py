@@ -63,6 +63,7 @@ def _build_html() -> str:
     q_quant = _load(TABLES / "qwen_quant_control/summary.json")
     scifact = _load(TABLES / "scifact_bm25_deberta_base/summary.json")
     nat_con = _load(TABLES / "natural_conflicts/summary.json")
+    wc_iso = _load(TABLES / "wc_claim_isolation/summary.json")
     multiseed = _load(TABLES / "multiseed_significance/summary.json")
     failures = _load(TABLES / "failure_taxonomy/summary.json")
 
@@ -340,6 +341,32 @@ def _build_html() -> str:
             f"<code>{100*vb['wikicontradict']['same_passage_answer_pair']['recall_at_05']:.1f}%</code> (<code>base</code>) and "
             f"<code>{100*vs['wikicontradict']['same_passage_answer_pair']['recall_at_05']:.1f}%</code> (<code>small</code>).</div>"
         )
+    if wc_iso:
+        bid = "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli"
+        sid = "cross-encoder/nli-deberta-v3-small"
+        mb = wc_iso["verifiers"][bid]["modes"]
+        ms = wc_iso["verifiers"][sid]["modes"]
+        iso_rows = [
+            [
+                f"<code>{m}</code>",
+                f"{mb[m]['tpr_05']:.3f} / {mb[m]['fpr_05']:.3f}",
+                f"<b>{mb[m]['auroc']:.4f}</b>" if m == "passage" else f"{mb[m]['auroc']:.4f}",
+                f"{ms[m]['tpr_05']:.3f} / {ms[m]['fpr_05']:.3f}",
+                f"<b>{ms[m]['auroc']:.4f}</b>" if m == "passage" else f"{ms[m]['auroc']:.4f}",
+            ]
+            for m in ("passage", "q_top1_sent", "q_top2_sent_max", "all_sent_pairs_max")
+        ]
+        nc_html += (
+            "<h3>7.1 Negative Result — Naive Sentence-Pair Isolation Degrades Real-Conflict AUROC</h3>"
+            "<p>Because isolated <code>(answer1, answer2)</code> pairs reached <code>93.7–98.4%</code> recall, we tested "
+            "leak-free question-anchored sentence isolation on <code>WikiContradict</code> (<code>n=190</code> vs "
+            "<code>190</code> hard BM25 negatives; zero gold answers used). Dropping surrounding context strips entity "
+            "anchors, spiking false alarms and inverting <code>DeBERTa-small</code> below random:</p>"
+        )
+        nc_html += _table(
+            ["Granularity", "Base TPR/FPR@0.5", "Base AUROC", "Small TPR/FPR@0.5", "Small AUROC"],
+            iso_rows,
+        )
 
     # Section 7: Multi-Seed Stability, Paired Significance & Qualitative Failure Taxonomy
     ms_html = ""
@@ -487,7 +514,7 @@ def _build_html() -> str:
   p, li {{ margin: 3px 0; }}
   table {{ width: 100%; border-collapse: collapse; margin: 4px 0 7px 0; font-size: 7.4pt; page-break-inside: avoid; break-inside: avoid; }}
   th {{ background: #eff6ff; color: #0f172a; border-top: 1.5px solid #1e3a8a; border-bottom: 1px solid #93c5fd; padding: 3px 4px; text-align: left; }}
-  td {{ border-bottom: 1px solid #e2e8f0; padding: 2px 3.5px; vertical-align: top; }}
+  td {{ border-bottom: 1px solid #e2e8f0; padding: 1.7px 3.2px; vertical-align: top; }}
   tr:nth-child(even) td {{ background: #f8fafc; }}
   code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.2pt; background: #f1f5f9; padding: 0 2px; border-radius: 2px; }}
   .box {{ background: #f8fafc; border-left: 3px solid #1e3a8a; padding: 6px 9px; margin: 6px 0; font-size: 8.2pt; break-inside: avoid; page-break-inside: avoid; }}
@@ -562,7 +589,7 @@ def _build_html() -> str:
 </ul>
 
 <h2>References</h2>
-<ol style="font-size:7.9pt; line-height:1.35; padding-left:18px;">
+<ol style="font-size:7.2pt; line-height:1.22; padding-left:18px; margin:2px 0;">
   <li>Qiu et al., <i>SURE-RAG: Sufficiency and Uncertainty-Aware Evidence Verification for Selective Retrieval-Augmented Generation</i>, arXiv:2605.03534.</li>
   <li>Niu et al., <i>RAGTruth: A Hallucination Corpus for Developing Trustworthy Retrieval-Augmented Language Models</i>, ParticleMedia / ACL 2024.</li>
   <li>Patronus AI, <i>HaluBench: A Real-World Hallucination Evaluation Benchmark</i>, Hugging Face Hub (<code>PatronusAI/HaluBench</code>).</li>

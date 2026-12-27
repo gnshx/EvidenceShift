@@ -1,0 +1,82 @@
+{
+  "n_pos": 190,
+  "n_neg": 190,
+  "jaccard_passage_auroc": 0.7985,
+  "jaccard_q_top1_sent_auroc": 0.7736,
+  "verifiers": {
+    "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli": {
+      "elapsed_s": 23.2,
+      "modes": {
+        "passage": {
+          "tpr_05": 0.5947,
+          "fpr_05": 0.1105,
+          "youden_j": 0.4842,
+          "auroc": 0.8149,
+          "pos_median": 0.9042,
+          "neg_median": 0.0104
+        },
+        "q_top1_sent": {
+          "tpr_05": 0.3737,
+          "fpr_05": 0.1789,
+          "youden_j": 0.1947,
+          "auroc": 0.6717,
+          "pos_median": 0.1307,
+          "neg_median": 0.0139
+        },
+        "q_top2_sent_max": {
+          "tpr_05": 0.5263,
+          "fpr_05": 0.2842,
+          "youden_j": 0.2421,
+          "auroc": 0.7156,
+          "pos_median": 0.7201,
+          "neg_median": 0.0302
+        },
+        "all_sent_pairs_max": {
+          "tpr_05": 0.6526,
+          "fpr_05": 0.4053,
+          "youden_j": 0.2474,
+          "auroc": 0.7222,
+          "pos_median": 0.974,
+          "neg_median": 0.1155
+        }
+      }
+    },
+    "cross-encoder/nli-deberta-v3-small": {
+      "elapsed_s": 10.4,
+      "modes": {
+        "passage": {
+          "tpr_05": 0.6053,
+          "fpr_05": 0.5895,
+          "youden_j": 0.0158,
+          "auroc": 0.5043,
+          "pos_median": 0.9185,
+          "neg_median": 0.9607
+        },
+        "q_top1_sent": {
+          "tpr_05": 0.5,
+          "fpr_05": 0.6737,
+          "youden_j": -0.1737,
+          "auroc": 0.3577,
+          "pos_median": 0.4947,
+          "neg_median": 0.9924
+        },
+        "q_top2_sent_max": {
+          "tpr_05": 0.6895,
+          "fpr_05": 0.7737,
+          "youden_j": -0.0842,
+          "auroc": 0.3907,
+          "pos_median": 0.9736,
+          "neg_median": 0.9951
+        },
+        "all_sent_pairs_max": {
+          "tpr_05": 0.7737,
+          "fpr_05": 0.8211,
+          "youden_j": -0.0474,
+          "auroc": 0.38,
+          "pos_median": 0.9914,
+          "neg_median": 0.9981
+        }
+      }
+    }
+  }
+}

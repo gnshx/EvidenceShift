@@ -26,4 +26,8 @@
   - `qwen3b_sufficiency_fixed/` (`1,600`), `qwen15b_40_sufficiency/`, `qwen3b_4bit_40_sufficiency/`, `qwen7b_4bit_40_sufficiency/`, `qwen_scale_paired/`, `qwen_quant_control/` (McNemar)
   - `scifact_bm25_deberta_base/` (`5,183` abstracts, `train=809`, `dev=300`)
   - **`natural_conflicts/summary.json`** (`WikiContradict 253` + `FaithEval-inconsistent 1,500`, `base` & `small`)
+  - **`wc_claim_isolation/summary.json`** (negative result: naive sentence-pair isolation drops `base` AUROC `0.8149 → 0.6717` and inverts `small` `0.5043 → 0.3577`)
   - `week3_cpu_fixes/`, `multiseed_significance/`, `failure_taxonomy/`
+
+## Queued Follow-Up (`W5` Cross-Family + Conflict-Prompt Mitigation)
+- `nahiwin/evidenceshift-w5-crossfamily-cot-t4` pushed and **`QUEUED`** on Kaggle Tesla T4 (`Qwen2.5-7B-4bit` conflict-aware prompt, `unsloth/Llama-3.2-3B-Instruct fp16`, `mistralai/Mistral-7B-Instruct-v0.3 4bit-nf4` on exact 320 paired `normal` + `contradictory_evidence` prompts). Download to `results/kaggle_w5/` and run `experiments/evaluate_w5_crossfamily.py` once complete.
