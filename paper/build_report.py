@@ -64,6 +64,7 @@ def _build_html() -> str:
     scifact = _load(TABLES / "scifact_bm25_deberta_base/summary.json")
     nat_con = _load(TABLES / "natural_conflicts/summary.json")
     wc_iso = _load(TABLES / "wc_claim_isolation/summary.json")
+    wc_ent = _load(TABLES / "wc_entity_claims/summary.json")
     w5 = _load(TABLES / "w5_crossfamily_cot/summary.json")
     multiseed = _load(TABLES / "multiseed_significance/summary.json")
     failures = _load(TABLES / "failure_taxonomy/summary.json")
@@ -296,6 +297,7 @@ def _build_html() -> str:
     fig_sci = _img_data_uri(FIGS / "scifact_3way_and_zeroshot.png")
     fig_ms = _img_data_uri(FIGS / "multiseed_sensitivity_and_coefs.png")
     fig_nc = _img_data_uri(FIGS / "natural_conflict_realism_ladder.png")
+    fig_ent = _img_data_uri(FIGS / "wc_entity_claims_comparison.png")
     fig_w5 = _img_data_uri(FIGS / "w5_crossfamily_and_conflict_prompt.png")
 
     w5_html = ""
@@ -398,6 +400,64 @@ def _build_html() -> str:
         nc_html += _table(
             ["Granularity", "Base TPR/FPR@0.5", "Base AUROC", "Small TPR/FPR@0.5", "Small AUROC"],
             iso_rows,
+        )
+    if wc_ent:
+        bid = "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli"
+        sid = "cross-encoder/nli-deberta-v3-small"
+        eb = wc_ent["verifiers"][bid]
+        es = wc_ent["verifiers"][sid]
+        ent_rows = []
+        for k, lbl in (
+            ("passage_baseline", "passage_baseline"),
+            ("claim_raw_ungated", "claim_raw (ungated)"),
+            ("claim_gated_not_mentioned", "claim_gated (NOT_MENTIONED→0)"),
+            ("blend_mean_pass_claim", "blend_mean (0.5 pass + 0.5 gated)"),
+            ("blend_max_pass_claim", "blend_max (pass, gated)"),
+        ):
+            ent_rows.append([
+                f"<code>{lbl}</code>",
+                f"{eb[k]['tpr_05']:.3f} / {eb[k]['fpr_05']:.3f}",
+                f"<b>{eb[k]['auroc']:.4f}</b>" if k == "blend_mean_pass_claim" else f"{eb[k]['auroc']:.4f}",
+                f"{es[k]['tpr_05']:.3f} / {es[k]['fpr_05']:.3f}",
+                f"<b>{es[k]['auroc']:.4f}</b>" if k == "claim_gated_not_mentioned" else f"{es[k]['auroc']:.4f}",
+            ])
+        bp_b = eb["paired_bootstrap_vs_passage"]["blend_mean_minus_passage"]
+        bp_j = eb["paired_bootstrap_vs_passage"]["blend_mean_minus_jaccard"]
+        sp_b = es["paired_bootstrap_vs_passage"]["claim_gated_minus_passage"]
+        nc_html += (
+            "<h3>7.2 Leak-Free Entity-Resolved Claim Extraction + Co-Answerability Gating</h3>"
+            "<p>Using <code>Qwen2.5-1.5B-Instruct</code> (<code>bf16</code>) independently per passage "
+            "(zero cross-doc peeking, zero gold answers) to extract one self-contained entity-named claim or "
+            "<code>NOT_MENTIONED</code>: <b>both docs answered</b> on "
+            f"<code>{100*wc_ent['both_answered_pos_rate']:.1f}%</code> of real conflicts vs "
+            f"<code>{100*wc_ent['both_answered_neg_rate']:.1f}%</code> of hard cross-article BM25 negatives "
+            f"(<code>co-answerability gate AUROC = {wc_ent['both_answered_only_auroc']:.4f}</code>). "
+            "Zero-shot unweighted blending lifts <code>DeBERTa-base</code> to "
+            f"<b><code>AUROC = {eb['blend_mean_pass_claim']['auroc']:.4f}</code></b> "
+            f"(<code>Δ={bp_b['delta_auroc']:+.4f}, p={bp_b['p_value']:.3f}</code> vs passage; "
+            f"<code>Δ={bp_j['delta_auroc']:+.4f}, p={bp_j['p_value']:.3f}</code> vs Jaccard), "
+            f"while <code>blend_max</code> boosts <code>TPR@0.5</code> from <code>59.5% → 73.2%</code> "
+            "at identical <code>11.1% FPR</code> (<code>J = 0.484 → 0.621</code>). "
+            "<code>DeBERTa-small</code> jumps from random chance to "
+            f"<b><code>AUROC = {es['claim_gated_not_mentioned']['auroc']:.4f}</code></b> "
+            f"(<code>Δ={sp_b['delta_auroc']:+.4f}, p={sp_b['p_value']:.3f}</code>; "
+            "<code>FPR 59.0% → 3.7%</code>, <b>16× drop</b>).</p>"
+        )
+        nc_html += _table(
+            ["Strategy (Zero Target Labels)", "Base TPR/FPR@0.5", "Base AUROC", "Small TPR/FPR@0.5", "Small AUROC"],
+            ent_rows,
+        )
+        nc_html += (
+            "<p style='font-size:7.3pt;color:#475569'><i>Mechanistic ablation &amp; entity-copy failure mode:</i> "
+            "On the <code>108 vs 7</code> both-answered subset, co-answerability gating drives most of the "
+            "false-alarm reduction, while extracted claims rescue deep implicit conflicts passage NLI missed "
+            "(e.g., <code>wc:31</code> Cayor vs Dagana: <code>0.003 → 0.999</code>; "
+            "<code>wc:225</code> town vs village: <code>0.002 → 0.996</code>; "
+            "<code>wc:3</code> Phobos grooves: <code>0.004 → 0.997</code>). "
+            "Auditing all 7 hard-negative false positives revealed <b>6/7</b> stem from one "
+            "<b>question-entity-copy hallucination</b>: <code>1.5B</code> overwrote the passage's true year "
+            "with the question's year (<code>1920 ↔ 1927 Volta a Catalunya</code>, <code>607</code> vs "
+            "<code>1,333 km</code>), triggering <code>claim_contra = 0.9996</code>.</p>"
         )
 
     # Section 7: Multi-Seed Stability, Paired Significance & Qualitative Failure Taxonomy
@@ -564,7 +624,7 @@ def _build_html() -> str:
 </header>
 
 <div class="box">
-  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,879 real-world labeled examples + 1,500 entity-substituted conflicts</b> (<code>HaluBench</code> 14,900; <code>RAGTruth</code> 17,617; <code>SciFact</code> 1,109 expert 3-way claims over 5,183 abstracts; <code>IBM WikiContradict</code> 253 real Wikipedia conflicts; <code>FaithEval-inconsistent</code> 1,500 across 10 domains) plus a controlled <b>7-run multi-family generation suite</b> (<code>Qwen2.5-1.5B/3B/7B</code>, <code>Llama-3.2-3B</code>, <code>Mistral-7B-v0.3</code>) with real token log-probabilities. Under strict group-disjoint Leave-One-Domain-Out (LODO) splits with 5-seed stability, paired bootstrap significance, and exact McNemar controls, we isolate seven findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code>, eliminating collinearity sign flips in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>B5</code> and <code>M1</code> collapse to <code>Cov=0.000</code> (<code>0.4903 / 0.4582</code>), while <code>M5</code> reaches <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> with <b>14.5× narrower</b> source-mix sensitivity (<code>0.010</code> vs <code>0.151</code>); (4) <b>parameter scale, NOT 4-bit quantization</b>, causes the <code>Qwen2.5</code> contradiction blind spot (<code>Δ_quant=+4.38 pp, p=0.248</code>; <code>Δ_scale=−41.25 pp, p=4.2×10⁻¹⁸</code>), and <b>explicit conflict prompting fails to fix discrimination</b> (<code>+40.0 pp</code> on both conflicts and valid docs, <code>ΔJ=0.0 pp</code>), with weak discrimination across <code>Llama-3.2-3B</code> (<code>J=+8.1 pp</code>) and <code>Mistral-7B-v0.3</code> (<code>J=−0.6 pp</code>); (5) on real <code>WikiContradict</code> pairs, <code>DeBERTa-small</code> (44M) collapses to <b>random chance (<code>AUROC=0.504, FPR=59.0%</code>)</b> against hard cross-article BM25 non-conflicts while <code>base</code> (184M) reaches <code>AUROC=0.815</code> (vs Jaccard <code>0.7985</code>) and isolated answer pairs hit <code>93.7–98.4%</code>; (6) unsupervised <b>z-shift (<code>M3</code>)</b> and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept shift; and (7) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
+  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,879 real-world labeled examples + 1,500 entity-substituted conflicts</b> (<code>HaluBench</code> 14,900; <code>RAGTruth</code> 17,617; <code>SciFact</code> 1,109 expert 3-way claims over 5,183 abstracts; <code>IBM WikiContradict</code> 253 real Wikipedia conflicts; <code>FaithEval-inconsistent</code> 1,500 across 10 domains) plus a controlled <b>7-run multi-family generation suite</b> (<code>Qwen2.5-1.5B/3B/7B</code>, <code>Llama-3.2-3B</code>, <code>Mistral-7B-v0.3</code>) with real token log-probabilities. Under strict group-disjoint Leave-One-Domain-Out (LODO) splits with 5-seed stability, paired bootstrap significance, and exact McNemar controls, we isolate seven findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code>, eliminating collinearity sign flips in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>B5</code> and <code>M1</code> collapse to <code>Cov=0.000</code> (<code>0.4903 / 0.4582</code>), while <code>M5</code> reaches <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> with <b>14.5× narrower</b> source-mix sensitivity (<code>0.010</code> vs <code>0.151</code>); (4) <b>parameter scale, NOT 4-bit quantization</b>, causes the <code>Qwen2.5</code> contradiction blind spot (<code>Δ_quant=+4.38 pp, p=0.248</code>; <code>Δ_scale=−41.25 pp, p=4.2×10⁻¹⁸</code>), and <b>explicit conflict prompting fails to fix discrimination</b> (<code>+40.0 pp</code> on both conflicts and valid docs, <code>ΔJ=0.0 pp</code>), with weak discrimination across <code>Llama-3.2-3B</code> (<code>J=+8.1 pp</code>) and <code>Mistral-7B-v0.3</code> (<code>J=−0.6 pp</code>); (5) on real <code>WikiContradict</code> pairs, <code>DeBERTa-small</code> (44M) collapses to <b>random chance (<code>AUROC=0.504, FPR=59.0%</code>)</b> against hard cross-article BM25 non-conflicts while <code>base</code> (184M) reaches <code>AUROC=0.815</code> (vs Jaccard <code>0.7985</code>); <b>leak-free entity-resolved claim extraction + co-answerability gating</b> lifts <code>base</code> to <b><code>0.8680</code> (<code>p=0.001</code>)</b> and rescues <code>small</code> to <b><code>0.7577</code> (<code>FPR 3.7%</code>, 16× drop)</b>, while uncovering a question-entity-copy hallucination mode (6/7 hard-neg FPs); (6) unsupervised <b>z-shift (<code>M3</code>)</b> and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept shift; and (7) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
 </div>
 
 <h2>1. Experimental Protocol &amp; Positioning</h2>
@@ -607,10 +667,11 @@ def _build_html() -> str:
 <h2>7. Real Multi-Document Conflicts: <code>WikiContradict</code> &amp; <code>FaithEval-Inconsistent</code></h2>
 {nc_html}
 {_fig(fig_nc, "Figure 7. (A) Contradiction Realism Ladder from synthetic negation to human implicit conflicts. (B) WikiContradict hard cross-article BM25 control exposing DeBERTa-small's 59.0% FPR / random 0.504 AUROC. (C) FaithEval-inconsistent recall across 10 QA domains.")}
+{_fig(fig_ent, "Figure 8. WikiContradict granularity & co-answerability gating (zero gold answers): unweighted passage+gated-claim blending lifts DeBERTa-base to 0.8680 (p=0.001) and rescues DeBERTa-small from 0.5043 to 0.7577 (16× lower FPR).")}
 
 <h2>8. Multi-Seed Stability, Paired Significance &amp; Qualitative Failure Taxonomy</h2>
 {ms_html}
-{_fig(fig_ms, "Figure 8. Left: leave-one-source-domain-out sensitivity (HaluBench → SciFact dev) — dropping prior-shifted RAGTruth rescues B5/M1 while M5 remains flat (range 0.010 vs 0.151). Right: standardized logistic weights on HaluBench DROP LODO showing collinearity sign flips in both B5 and M1.")}
+{_fig(fig_ms, "Figure 9. Left: leave-one-source-domain-out sensitivity (HaluBench → SciFact dev) — dropping prior-shifted RAGTruth rescues B5/M1 while M5 remains flat (range 0.010 vs 0.151). Right: standardized logistic weights on HaluBench DROP LODO showing collinearity sign flips in both B5 and M1.")}
 {fail_html}
 
 <h2>9. Summary of Negative Findings, Limitations &amp; Reproducibility</h2>

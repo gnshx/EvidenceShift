@@ -69,6 +69,10 @@ Explicit conflict-checking instructions shifted `Qwen2.5-7B-4bit` refusal upward
 
 - **Hard-BM25 AUROC:** `DeBERTa-base` **`0.8149`** *(vs lexical `Jaccard = 0.7985`, only `+0.016` margin!)*; `DeBERTa-small` **`0.5043` (random chance!)** due to 59.0% false alarms. Across `FaithEval`, `base` ranges from `SQuAD 82.0%` down to `TextbookQA 22.0%` (`small`: `6.0%`). Once conflicting claims are isolated (`same_ans`), recall hits `93.7–98.4%`.
 - **Negative result — naive sentence-pair isolation hurts:** On `WikiContradict` (`n=190` vs `190` hard BM25 non-conflicts, zero gold answers), `q_top1_sent` / `q_top2_sent_max` / `all_sent_pairs_max` drop `DeBERTa-base` AUROC from **`0.8149` → `0.6717 / 0.7156 / 0.7222`** (`FPR` up to `40.5%`) and invert `DeBERTa-small` below random (`0.5043 → 0.3577–0.3907`, `FPR 67–82%`). Dropping document context strips entity anchors; conflict detection requires entity-resolved answer extraction, not raw sentence chopping.
+- **Breakthrough + mechanistic ablation — entity-resolved claim extraction + co-answerability gating (`Qwen2.5-1.5B bf16`, zero gold answers):** Running `Qwen2.5-1.5B` *independently* per passage (`claim` or `NOT_MENTIONED`) achieves `56.8%` (`108/190`) co-answerability on real conflicts vs `3.7%` (`7/190`) on hard cross-article BM25 negatives (`gate-only AUROC = 0.7658`):
+  - **`DeBERTa-base` (`184M`):** zero-shot unweighted `blend_mean(pass, claim_gated)` reaches **`AUROC = 0.8680`** (**`+0.0531` vs passage, `p = 0.001`**; **`+0.0694` vs Jaccard, `p = 0.013`**); `blend_max` boosts `TPR@0.5` **`59.5% → 73.2%`** at identical `11.1% FPR` (`J = 0.484 → 0.621`).
+  - **`DeBERTa-small` (`44M`):** `claim_gated` rescues it from random chance (**`0.5043 → 0.7577`, `+0.2534, p = 0.001`**), cutting `FPR` **16×** (`59.0% → 3.7%`).
+  - **Qualitatively verified wins & error mode:** Rescues missed implicit conflicts (`wc:31` Cayor vs Dagana: `0.003 → 0.999`; `wc:225` town vs village: `0.002 → 0.996`; `wc:3` Phobos grooves: `0.004 → 0.997`), while **`6/7`** hard-negative false positives share one **question-entity-copy hallucination** (`1920 ↔ 1927 Volta a Catalunya`).
 
 ### 4. Verifier Scale (`DeBERTa-v3-base` 184M vs `cross-encoder/nli-deberta-v3-small` 44M)
 - **HaluBench (`chunk+adaptive`, `M5` AURC ↓):** `base` beats `small` on `covidQA` (`0.3176` vs `0.4021`), `halueval` (`0.3197` vs `0.4696`), `pubmedQA` (`0.3072` vs `0.4010`), `DROP` (`0.4598` vs `0.4842`), `FinanceBench` (`0.5085` vs `0.5149`). (`small M5` won only on `RAGTruth`: `0.0872` vs `0.1290`.)
@@ -93,7 +97,7 @@ EvidenceShift/
 ├── notebooks/                    # Kaggle Tesla T4 self-contained kernel builders (`nahiwin`)
 ├── scripts/reproduce_all.sh      # One-command CPU / GPU reproduction
 ├── paper/                        # build_report.py, research_report.html, research_report.pdf
-├── results/                      # tables/ (summaries, w5_crossfamily_cot/, natural_conflicts/, multiseed_significance/, failure_taxonomy/), figures/ (8 PNGs)
+├── results/                      # tables/ (summaries, wc_entity_claims/, w5_crossfamily_cot/, natural_conflicts/, multiseed_significance/, failure_taxonomy/), figures/ (9 PNGs)
 └── tests/                        # 32 CPU-safe unit & leakage-guard tests
 ```
 

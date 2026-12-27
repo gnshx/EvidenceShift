@@ -58,6 +58,9 @@ fi
 if [ -f experiments/make_w5_figure.py ] && [ -f results/tables/w5_crossfamily_cot/summary.json ]; then
   "$PY" experiments/make_w5_figure.py
 fi
+if [ -f experiments/make_v16_figure.py ] && [ -f results/tables/wc_entity_claims/summary.json ]; then
+  "$PY" experiments/make_v16_figure.py
+fi
 if [ -f paper/build_report.py ]; then
   "$PY" paper/build_report.py
 fi
