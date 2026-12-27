@@ -65,6 +65,7 @@ def _build_html() -> str:
     nat_con = _load(TABLES / "natural_conflicts/summary.json")
     wc_iso = _load(TABLES / "wc_claim_isolation/summary.json")
     wc_ent = _load(TABLES / "wc_entity_claims/summary.json")
+    wc_grp = _load(TABLES / "wc_grouped_controls/summary.json")
     w5 = _load(TABLES / "w5_crossfamily_cot/summary.json")
     multiseed = _load(TABLES / "multiseed_significance/summary.json")
     failures = _load(TABLES / "failure_taxonomy/summary.json")
@@ -458,6 +459,30 @@ def _build_html() -> str:
             "<b>question-entity-copy hallucination</b>: <code>1.5B</code> overwrote the passage's true year "
             "with the question's year (<code>1920 ↔ 1927 Volta a Catalunya</code>, <code>607</code> vs "
             "<code>1,333 km</code>), triggering <code>claim_contra = 0.9996</code>.</p>"
+        )
+    if wc_grp:
+        bg = wc_grp["baselines_group_ci95"]
+        qrm = bg["q_doc_relevance_min"]
+        dpj = bg["doc_pair_jaccard"]
+        cag = bg.get("co_answerability_gate_only")
+        nc_html += (
+            "<div class='warn'><b>7.3 Shortcut Control &amp; Article-Grouped CI Audit "
+            f"(<code>{wc_grp['n_unique_article_groups']}</code> Wikipedia article clusters):</b> "
+            "To test whether cross-article BM25 negative construction inflates apparent gains, we computed "
+            "article-grouped bootstrap CIs for three shortcut baselines. A trivial lexical "
+            f"<code>q_doc_relevance_min</code> baseline reaches <b><code>AUROC = {qrm['auroc']:.4f}</code> "
+            f"(95% grouped CI [{qrm['group_ci95_low']:.4f}, {qrm['group_ci95_high']:.4f}], "
+            f"pos={qrm['pos_mean']:.3f} vs neg={qrm['neg_mean']:.3f})</b>, exceeding "
+            f"<code>doc_pair_jaccard</code> (<code>{dpj['auroc']:.4f} "
+            f"[{dpj['group_ci95_low']:.4f}, {dpj['group_ci95_high']:.4f}]</code>) and "
+            + (
+                f"<code>co_answerability_gate_only</code> (<code>{cag['auroc']:.4f} "
+                f"[{cag['group_ci95_low']:.4f}, {cag['group_ci95_high']:.4f}]</code>), "
+                if cag else ""
+            )
+            + "and even beating <code>blend_mean</code> (<code>0.8680</code>). Thus, while entity-resolved "
+            "claims rescue specific implicit conflicts, future validation must replace doc1-retrieved "
+            "negatives with <b>question-matched non-contradictory</b> hard negatives.</div>"
         )
 
     # Section 7: Multi-Seed Stability, Paired Significance & Qualitative Failure Taxonomy

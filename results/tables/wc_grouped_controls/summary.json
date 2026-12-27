@@ -1,0 +1,29 @@
+{
+  "n_pos": 190,
+  "n_neg": 190,
+  "n_unique_article_groups": 98,
+  "n_bootstrap": 2000,
+  "baselines_group_ci95": {
+    "doc_pair_jaccard": {
+      "auroc": 0.7985,
+      "group_ci95_low": 0.7264,
+      "group_ci95_high": 0.8631,
+      "pos_mean": 0.2035,
+      "neg_mean": 0.1089
+    },
+    "q_doc_relevance_min": {
+      "auroc": 0.9275,
+      "group_ci95_low": 0.8865,
+      "group_ci95_high": 0.9623,
+      "pos_mean": 0.5143,
+      "neg_mean": 0.105
+    },
+    "co_answerability_gate_only": {
+      "auroc": 0.7658,
+      "group_ci95_low": 0.7249,
+      "group_ci95_high": 0.8065,
+      "pos_mean": 0.5684,
+      "neg_mean": 0.0368
+    }
+  }
+}
