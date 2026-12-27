@@ -26,6 +26,24 @@
         "kept_examples": 17617
       },
       "n_examples": 17617
+    },
+    "scifact": {
+      "file": "data/raw/scifact/scifact.tar.gz",
+      "sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+      "n_corpus_abstracts": 5183,
+      "n_examples": 1109
+    },
+    "wikicontradict": {
+      "file": "data/raw/wikicontradict/WikiContradict_dataset_v1_rag_qa.csv",
+      "sha256": "cef10054f8aad3e36bca95a0873c2cbb0de8ab4d7b716cadacc5da7aa179ff2b",
+      "source": "ibm-research/Wikipedia_contradict_benchmark",
+      "n_examples": 253
+    },
+    "faitheval_inconsistent": {
+      "file": "data/raw/faitheval_inconsistent/test-00000-of-00001.parquet",
+      "sha256": "a4fd32a58c28267bc3b217a6006af68d95f354568f42702ba18d9b8c76fffa15",
+      "source": "Salesforce/FaithEval-inconsistent-v1.0",
+      "n_examples": 1500
     }
   }
 }

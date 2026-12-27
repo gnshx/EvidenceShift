@@ -9,7 +9,7 @@ EvidenceShift is a reproducible experimental research repository studying **cros
 > 2. Adaptive escalation routing — [FeedbackRAG](https://github.com/gnshx/Agentic-RAG-with-Multilevel-Feedback)
 > 3. Cross-domain abstention reliability — **EvidenceShift** (this repo)
 
-## Headline Verified Findings (33,626 Real-World Examples + 3-Scale Paired Sweep)
+## Headline Verified Findings (33,879 Real-World Examples + 1,500 Entity-Swapped Conflicts + 4-Model Control)
 
 *All metrics come from strict group-disjoint Leave-One-Domain-Out (LODO) splits (`train` weights → `cal` temperature & threshold τ → locked `test`). Zero mock numbers.*
 
@@ -39,11 +39,23 @@ Direct tokenizer auditing exposed silent 512-token truncation (`covidQA` 100%, `
 
 **Causal control rules out 4-bit quantization:** holding size fixed (`3B fp16 → 4bit-nf4`), quantization slightly *raises* contradiction abstention (`+4.38 pp`, exact McNemar `p = 0.248`) and false abstention (`+7.19 pp`, `p = 0.0032`). Holding precision fixed (`4bit-nf4`, `3B → 7B`), scaling cuts false abstention (`−31.25 pp`, `p = 1.2×10⁻²⁰`) **yet causes a −41.25 pp collapse in contradiction abstention** (`73.1% → 31.9%`, `68` vs `2` discordant prompts, **`p = 4.2×10⁻¹⁸`**; `mean_logprob = −0.056` to `−0.131`). Audited paired prompts (`1994 vs 1999`, `5 Oct 1910 vs 1915`) suggest parametric prior override, with `cross_doc_contra_max > 0.997`.
 
-### 3. Verifier Scale (`DeBERTa-v3-base` 184M vs `cross-encoder/nli-deberta-v3-small` 44M)
+### 3. Natural Multi-Document Conflicts: `WikiContradict` & `FaithEval-inconsistent`
+| Benchmark / Split | Mean Jaccard | `DeBERTa-base` (184M) R/FPR@0.5 | `DeBERTa-small` (44M) R/FPR@0.5 |
+|---|---:|---:|---:|
+| `WikiContradict diff_all` (real, `n=190`) | 0.204 | 0.595 | 0.605 |
+| `WikiContradict explicit` (real, `n=121`) | 0.220 | 0.653 | 0.612 |
+| `WikiContradict implicit` (real, `n=69`) | 0.174 | 0.493 | 0.594 |
+| `WikiContradict hard_bm25_neg` (**FPR ↓**, `n=190`) | 0.109 | **0.111** | **0.590** |
+| `WikiContradict same_ans` (isolated, `n=63`) | 0.042 | 0.937 | **0.984** |
+| `FaithEval-inconsistent` (10 dom., `n=1,500`) | 0.895 | **0.599** | 0.209 |
+
+- **Hard-BM25 AUROC:** `DeBERTa-base` **`0.8149`** *(vs lexical `Jaccard = 0.7985`, only `+0.016` margin!)*; `DeBERTa-small` **`0.5043` (random chance!)** due to 59.0% false alarms. Across `FaithEval`, `base` ranges from `SQuAD 82.0%` down to `TextbookQA 22.0%` (`small`: `6.0%`). Once conflicting claims are isolated (`same_ans`), recall hits `93.7–98.4%`.
+
+### 4. Verifier Scale (`DeBERTa-v3-base` 184M vs `cross-encoder/nli-deberta-v3-small` 44M)
 - **HaluBench (`chunk+adaptive`, `M5` AURC ↓):** `base` beats `small` on `covidQA` (`0.3176` vs `0.4021`), `halueval` (`0.3197` vs `0.4696`), `pubmedQA` (`0.3072` vs `0.4010`), `DROP` (`0.4598` vs `0.4842`), `FinanceBench` (`0.5085` vs `0.5149`). (`small M5` won only on `RAGTruth`: `0.0872` vs `0.1290`.)
 - **RAGTruth (`3k small` vs `17,617 base`, strict policy):** `base` wins every split — `OFFICIAL_TEST` (`0.1512` vs `0.2135`), `Data2txt` (`0.5398` vs `0.5782`, where `small` inverted `AUC(-con)=0.406` on structured JSON), `QA` (`0.1418` vs `0.1587`), `Summary` (`0.1744` vs `0.1835`).
 
-### 4. Negative Findings & Failure Modes
+### 5. Negative Findings & Failure Modes
 - **Unsupervised `z-shift` (`M3`) collapses under mixed/inverted priors:** `RAGTruth OFFICIAL_TEST` `M3−M5 = +0.0692` (`p=0.002`, `0.1512 → 0.2204`); `Data2txt` `M3−M5 = +0.0286` (`p=0.002`), `ECE=0.3968`, `ΔRisk@0.10=+0.393`.
 - **Unsupervised EM label-shift (`M6`) diverges under concept shift:** `ECE` blew up to `0.500–0.592` on HaluBench and `0.296–0.314` on RAGTruth.
 - **`FinanceBench` synthetic-contradiction artifact & template false positives:** mutated copies yield `0.952–0.987` pairwise Jaccard vs `0.095–0.328` non-contradictory (`id_01777` inserts a single `'not'` already present → `Jaccard=1.000`), while consecutive-year SEC income-tax tables (`id_04151`, `normal`) trigger `cross_doc_contra_max=0.995`.
@@ -62,14 +74,14 @@ EvidenceShift/
 ├── notebooks/                    # Kaggle Tesla T4 self-contained kernel builders (`nahiwin`)
 ├── scripts/reproduce_all.sh      # One-command CPU / GPU reproduction
 ├── paper/                        # build_report.py, research_report.html, research_report.pdf
-├── results/                      # tables/ (summaries, multiseed_significance/, failure_taxonomy/), figures/ (6 PNGs)
-└── tests/                        # 30 CPU-safe unit & leakage-guard tests
+├── results/                      # tables/ (summaries, natural_conflicts/, multiseed_significance/, failure_taxonomy/), figures/ (7 PNGs)
+└── tests/                        # 32 CPU-safe unit & leakage-guard tests
 ```
 
 ## Quick Reproduction
 
 ```bash
-# Run all 30 CPU-safe unit & leakage-guard tests + rebuild summaries, figures & PDF
+# Run all 32 CPU-safe unit & leakage-guard tests + rebuild summaries, figures & PDF
 bash scripts/reproduce_all.sh cpu
 
 # Full GPU reproduction (CUDA required; downloads HaluBench + RAGTruth)

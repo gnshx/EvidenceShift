@@ -49,6 +49,9 @@ fi
 if [ -f experiments/make_multiseed_figure.py ] && [ -f results/tables/multiseed_significance/summary.json ]; then
   "$PY" experiments/make_multiseed_figure.py
 fi
+if [ -f experiments/make_natural_conflicts_figure.py ] && [ -f results/tables/natural_conflicts/summary.json ]; then
+  "$PY" experiments/make_natural_conflicts_figure.py
+fi
 if [ -f paper/build_report.py ]; then
   "$PY" paper/build_report.py
 fi

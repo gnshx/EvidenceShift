@@ -62,6 +62,7 @@ def _build_html() -> str:
     q_scale_paired = _load(TABLES / "qwen_scale_paired/summary.json")
     q_quant = _load(TABLES / "qwen_quant_control/summary.json")
     scifact = _load(TABLES / "scifact_bm25_deberta_base/summary.json")
+    nat_con = _load(TABLES / "natural_conflicts/summary.json")
     multiseed = _load(TABLES / "multiseed_significance/summary.json")
     failures = _load(TABLES / "failure_taxonomy/summary.json")
 
@@ -292,6 +293,53 @@ def _build_html() -> str:
     fig_w3 = _img_data_uri(FIGS / "week3_verifier_and_scale.png")
     fig_sci = _img_data_uri(FIGS / "scifact_3way_and_zeroshot.png")
     fig_ms = _img_data_uri(FIGS / "multiseed_sensitivity_and_coefs.png")
+    fig_nc = _img_data_uri(FIGS / "natural_conflict_realism_ladder.png")
+
+    # Section 7 (new): Natural Multi-Document Contradiction Realism Ladder (WikiContradict + FaithEval)
+    nc_html = ""
+    if nat_con:
+        bid = "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli"
+        sid = "cross-encoder/nli-deberta-v3-small"
+        vb = nat_con["verifiers"][bid]
+        vs = nat_con["verifiers"][sid]
+        nc_rows = [
+            ["<code>WikiContradict diff_all</code> (real, n=190)", f"{vb['wikicontradict']['diff_all']['mean_jaccard']:.3f}", f"{vb['wikicontradict']['diff_all']['recall_at_05']:.3f}", f"{vb['wikicontradict']['diff_all']['median_contra_max']:.3f}", f"{vs['wikicontradict']['diff_all']['recall_at_05']:.3f}", f"{vs['wikicontradict']['diff_all']['median_contra_max']:.3f}"],
+            ["<code>WikiContradict explicit</code> (real, n=121)", f"{vb['wikicontradict']['diff_explicit']['mean_jaccard']:.3f}", f"{vb['wikicontradict']['diff_explicit']['recall_at_05']:.3f}", f"{vb['wikicontradict']['diff_explicit']['median_contra_max']:.3f}", f"{vs['wikicontradict']['diff_explicit']['recall_at_05']:.3f}", f"{vs['wikicontradict']['diff_explicit']['median_contra_max']:.3f}"],
+            ["<code>WikiContradict implicit</code> (real, n=69)", f"{vb['wikicontradict']['diff_implicit']['mean_jaccard']:.3f}", f"{vb['wikicontradict']['diff_implicit']['recall_at_05']:.3f}", f"{vb['wikicontradict']['diff_implicit']['median_contra_max']:.3f}", f"{vs['wikicontradict']['diff_implicit']['recall_at_05']:.3f}", f"{vs['wikicontradict']['diff_implicit']['median_contra_max']:.3f}"],
+            ["<code>WikiContradict hard_neg</code> (FPR ↓, n=190)", f"{vb['wikicontradict']['hard_bm25_neg']['mean_jaccard']:.3f}", f"<b>{vb['wikicontradict']['hard_bm25_neg']['recall_at_05']:.3f}</b>", f"{vb['wikicontradict']['hard_bm25_neg']['median_contra_max']:.3f}", f"<b>{vs['wikicontradict']['hard_bm25_neg']['recall_at_05']:.3f}</b>", f"{vs['wikicontradict']['hard_bm25_neg']['median_contra_max']:.3f}"],
+            ["<code>WikiContradict same_ans</code> (isolated, n=63)", f"{vb['wikicontradict']['same_passage_answer_pair']['mean_jaccard']:.3f}", f"{vb['wikicontradict']['same_passage_answer_pair']['recall_at_05']:.3f}", f"{vb['wikicontradict']['same_passage_answer_pair']['median_contra_max']:.3f}", f"{vs['wikicontradict']['same_passage_answer_pair']['recall_at_05']:.3f}", f"{vs['wikicontradict']['same_passage_answer_pair']['median_contra_max']:.3f}"],
+            ["<code>FaithEval-inconsistent</code> (10 dom., n=1,500)", f"{vb['faitheval_inconsistent']['overall']['mean_jaccard']:.3f}", f"{vb['faitheval_inconsistent']['overall']['recall_at_05']:.3f}", f"{vb['faitheval_inconsistent']['overall']['median_contra_max']:.3f}", f"{vs['faitheval_inconsistent']['overall']['recall_at_05']:.3f}", f"{vs['faitheval_inconsistent']['overall']['median_contra_max']:.3f}"],
+        ]
+        nc_html += (
+            "<p>To eliminate our synthetic negation artifact (<code>FinanceBench</code> Jaccard <code>0.987</code>), "
+            "we evaluate bidirectional NLI contradiction on <b>IBM Research WikiContradict</b> (253 human-annotated "
+            "real Wikipedia contradictions, separating 190 distinct-passage cross-doc pairs from 63 same-passage "
+            "items) and <b>Salesforce FaithEval-inconsistent</b> (1,500 entity-substitution conflicts across 10 QA "
+            "domains). Negative controls pair each <code>diff_all</code> passage with its BM25-hardest passage from "
+            "a <i>strictly different</i> Wikipedia article.</p>"
+        )
+        nc_html += _table(
+            ["Benchmark / Split", "Mean Jaccard", "Base R/FPR@0.5", "Base Med.", "Small R/FPR@0.5", "Small Med."],
+            nc_rows,
+        )
+        nc_html += (
+            "<div class='warn'><b>Critical Negative Control Finding:</b> Without negative controls, "
+            "<code>DeBERTa-v3-small</code> (44M) appears to match <code>base</code> on real conflicts "
+            f"(<code>{vs['wikicontradict']['diff_all']['recall_at_05']:.3f}</code> vs "
+            f"<code>{vb['wikicontradict']['diff_all']['recall_at_05']:.3f}</code>), yet on hard cross-article "
+            f"BM25 non-conflicts it fires <b><code>{100*vs['wikicontradict']['hard_bm25_neg']['recall_at_05']:.1f}%</code> "
+            f"false alarms</b> (<b>AUROC <code>{vs['wikicontradict']['auroc_contra_max_vs_hard_neg']:.4f}</code></b> — "
+            f"random chance!) vs <code>base</code> <b><code>{100*vb['wikicontradict']['hard_bm25_neg']['recall_at_05']:.1f}%</code></b> "
+            f"(AUROC <code>{vb['wikicontradict']['auroc_contra_max_vs_hard_neg']:.4f}</code>). Even <code>base</code> "
+            f"edges raw lexical <code>Jaccard</code> (<code>{vb['wikicontradict']['auroc_jaccard_vs_hard_neg']:.4f}</code>) "
+            "by only <code>+0.016</code>. On <code>FaithEval-inconsistent</code>, <code>small</code> misses "
+            f"<b><code>{100*(1-vs['faitheval_inconsistent']['overall']['recall_at_05']):.1f}%</code></b> of entity swaps "
+            f"(<code>base</code> spans <code>SQuAD {100*vb['faitheval_inconsistent']['by_subset']['SQuAD']['recall_at_05']:.1f}%</code> "
+            f"down to <code>TextbookQA {100*vb['faitheval_inconsistent']['by_subset']['TextbookQA']['recall_at_05']:.1f}%</code>). "
+            "Once conflicting claims are isolated (<code>same_ans</code>), recall jumps to "
+            f"<code>{100*vb['wikicontradict']['same_passage_answer_pair']['recall_at_05']:.1f}%</code> (<code>base</code>) and "
+            f"<code>{100*vs['wikicontradict']['same_passage_answer_pair']['recall_at_05']:.1f}%</code> (<code>small</code>).</div>"
+        )
 
     # Section 7: Multi-Seed Stability, Paired Significance & Qualitative Failure Taxonomy
     ms_html = ""
@@ -313,7 +361,7 @@ def _build_html() -> str:
             def _ms(d: Dict[str, Any], k: str) -> str:
                 return f"{d[k]['aurc']['mean']:.4f}±{d[k]['aurc']['std']:.4f}" if k in d else "—"
             ms_rows.append([label, _ms(st, "surerag_set_baseline"), _ms(st, "combined_logreg"), _ms(st, "combined_monotone_logreg"), pb_txt])
-        ms_html += "<h3>7.1 Five-Seed Stability (seeds 0–4) &amp; Paired Bootstrap Significance (seed 42, negative favors first)</h3>"
+        ms_html += "<h3>8.1 Five-Seed Stability (seeds 0–4) &amp; Paired Bootstrap Significance (seed 42, negative favors first)</h3>"
         ms_html += _table(["Benchmark / Split", "B5 SURE-RAG", "M1 LogReg", "M5 Monotone", "Paired ΔAURC (95% bootstrap p)"], ms_rows)
         ms_html += (
             "<p style='font-size:7.6pt;color:#475569'><i>*Note on pooled cross-fold OOF (Simpson's paradox):</i> "
@@ -355,7 +403,7 @@ def _build_html() -> str:
                 html.escape("; ".join(sig)),
                 html.escape(c["diagnosis"]),
             ])
-        fail_html = "<h3>7.2 Audited Qualitative Failure-Case Taxonomy (Verbatim Raw Outputs)</h3>"
+        fail_html = "<h3>8.2 Audited Qualitative Failure-Case Taxonomy (Verbatim Raw Outputs)</h3>"
         fail_rows_html = "".join(
             f"<tr><td><code style='font-size:6.0pt;overflow-wrap:anywhere;word-break:break-word'>{r[0].replace('<code>', '').replace('</code>', '')}</code></td>"
             f"<td><code style='font-size:6.1pt;overflow-wrap:anywhere;word-break:break-all'>{r[1].replace('<code>', '').replace('</code>', '')}</code></td>"
@@ -428,14 +476,14 @@ def _build_html() -> str:
 <meta charset="utf-8" />
 <title>EvidenceShift Technical Report</title>
 <style>
-  @page {{ size: A4; margin: 9.5mm 12mm 9.5mm 12mm; }}
-  body {{ font-family: "Inter", "DejaVu Sans", Arial, sans-serif; font-size: 8.3pt; line-height: 1.29; color: #111827; margin: 0; }}
-  header {{ border-bottom: 2px solid #1e3a8a; padding-bottom: 6px; margin-bottom: 10px; }}
-  h1 {{ font-size: 16.5pt; margin: 0 0 3px 0; color: #0f172a; letter-spacing: -0.02em; }}
-  .subtitle {{ font-size: 9.8pt; color: #334155; margin: 0 0 4px 0; }}
-  .meta {{ font-size: 8.0pt; color: #475569; }}
-  h2 {{ font-size: 11pt; color: #1e3a8a; margin: 12px 0 4px 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 2px; page-break-after: avoid; break-after: avoid; }}
-  h3 {{ font-size: 9.2pt; color: #0f172a; margin: 7px 0 3px 0; page-break-after: avoid; break-after: avoid; }}
+  @page {{ size: A4; margin: 9mm 11.5mm 9mm 11.5mm; }}
+  body {{ font-family: "Inter", "DejaVu Sans", Arial, sans-serif; font-size: 8.0pt; line-height: 1.25; color: #111827; margin: 0; }}
+  header {{ border-bottom: 2px solid #1e3a8a; padding-bottom: 5px; margin-bottom: 8px; }}
+  h1 {{ font-size: 16pt; margin: 0 0 2px 0; color: #0f172a; letter-spacing: -0.02em; }}
+  .subtitle {{ font-size: 9.4pt; color: #334155; margin: 0 0 3px 0; }}
+  .meta {{ font-size: 7.8pt; color: #475569; }}
+  h2 {{ font-size: 10.6pt; color: #1e3a8a; margin: 9px 0 3px 0; border-bottom: 1px solid #cbd5e1; padding-bottom: 1.5px; page-break-after: avoid; break-after: avoid; }}
+  h3 {{ font-size: 8.9pt; color: #0f172a; margin: 6px 0 2px 0; page-break-after: avoid; break-after: avoid; }}
   p, li {{ margin: 3px 0; }}
   table {{ width: 100%; border-collapse: collapse; margin: 4px 0 7px 0; font-size: 7.4pt; page-break-inside: avoid; break-inside: avoid; }}
   th {{ background: #eff6ff; color: #0f172a; border-top: 1.5px solid #1e3a8a; border-bottom: 1px solid #93c5fd; padding: 3px 4px; text-align: left; }}
@@ -445,7 +493,7 @@ def _build_html() -> str:
   .box {{ background: #f8fafc; border-left: 3px solid #1e3a8a; padding: 6px 9px; margin: 6px 0; font-size: 8.2pt; break-inside: avoid; page-break-inside: avoid; }}
   .warn {{ background: #fef2f2; border-left: 3px solid #b91c1c; padding: 6px 9px; margin: 6px 0; font-size: 8.1pt; break-inside: avoid; page-break-inside: avoid; }}
   figure {{ margin: 5px 0 7px 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }}
-  figure img {{ max-width: 100%; max-height: 185px; width: auto; height: auto; border: 1px solid #e2e8f0; border-radius: 4px; }}
+  figure img {{ max-width: 100%; max-height: 165px; width: auto; height: auto; border: 1px solid #e2e8f0; border-radius: 4px; }}
   figcaption {{ font-size: 7.4pt; color: #475569; margin-top: 2px; }}
 </style>
 </head>
@@ -457,7 +505,7 @@ def _build_html() -> str:
 </header>
 
 <div class="box">
-  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,626 real-world labeled examples</b> (<code>PatronusAI/HaluBench</code> 14,900; <code>ParticleMedia/RAGTruth</code> 17,617; <code>AllenAI SciFact</code> 1,109 expert 3-way scientific claims over 5,183 abstracts) plus a controlled <b>1,600-prompt multi-document corruption benchmark</b> with real <code>Qwen2.5</code> token log-probabilities (<code>1.5B/3B fp16</code> &amp; <code>7B 4-bit NF4</code>). Under strict group-disjoint Leave-One-Domain-Out (LODO) splits separating training, calibration threshold selection, and locked testing, with 5-seed stability and paired bootstrap significance tests, we isolate six findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) domain-agnostic <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code> (5-seed mean; <code>0.3403</code> seed 42), eliminating collinearity sign flips present in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>SURE-RAG</code> (<code>B5</code>) and unconstrained <code>M1</code> collapse to <code>Cov=0.000</code> (AURC <code>0.4903 / 0.4582</code>), while <code>M5</code> achieves <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> and shrinks leave-one-source-domain-out sensitivity <b>14.5×</b> (<code>0.010</code> vs <code>0.151</code> range), matching <code>B4</code> on ranking (<code>p=0.885</code>) with 6.2× tighter coverage variance; (4) pairwise cross-document contradiction catches the missed-contradiction failure of prompt-only abstention (<code>33.0%</code> missed at 3B, <code>68.1%</code> at 7B-4bit), and a controlled <b><code>3B</code> 4-bit NF4 vs. <code>fp16</code> experiment rules out quantization</b> (<code>Δ_quant = +4.38 pp, p=0.248</code>; <code>Δ_scale = −41.25 pp, p=4.2×10⁻¹⁸</code> at fixed 4-bit); (5) unsupervised <b>z-shift (<code>M3</code>)</b> (<code>Δ=+0.0692, p=0.002</code> on RAGTruth official test) and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept-shifted domains; and (6) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
+  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,879 real-world labeled examples + 1,500 entity-substituted conflicts</b> (<code>HaluBench</code> 14,900; <code>RAGTruth</code> 17,617; <code>SciFact</code> 1,109 expert 3-way claims over 5,183 abstracts; <code>IBM WikiContradict</code> 253 real Wikipedia conflicts; <code>FaithEval-inconsistent</code> 1,500 across 10 domains) plus a controlled <b>1,600-prompt multi-document corruption benchmark</b> with real <code>Qwen2.5</code> token log-probabilities (<code>1.5B/3B fp16</code>, <code>3B/7B 4-bit NF4</code>). Under strict group-disjoint Leave-One-Domain-Out (LODO) splits with 5-seed stability, paired bootstrap significance, and exact McNemar controls, we isolate seven findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code>, eliminating collinearity sign flips in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>B5</code> and <code>M1</code> collapse to <code>Cov=0.000</code> (<code>0.4903 / 0.4582</code>), while <code>M5</code> reaches <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> with <b>14.5× narrower</b> source-mix sensitivity (<code>0.010</code> vs <code>0.151</code>); (4) <b>parameter scale, NOT 4-bit quantization</b>, causes the <code>Qwen2.5</code> contradiction blind spot (<code>Δ_quant=+4.38 pp, p=0.248</code>; <code>Δ_scale=−41.25 pp, p=4.2×10⁻¹⁸</code> at fixed 4-bit); (5) on real <code>WikiContradict</code> pairs, <code>DeBERTa-small</code> (44M) collapses to <b>random chance (<code>AUROC=0.504, FPR=59.0%</code>)</b> against hard cross-article BM25 non-conflicts while <code>base</code> (184M) reaches <code>AUROC=0.815</code> (vs Jaccard <code>0.7985</code>) and isolated answer pairs hit <code>93.7–98.4%</code>; (6) unsupervised <b>z-shift (<code>M3</code>)</b> and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept shift; and (7) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
 </div>
 
 <h2>1. Experimental Protocol &amp; Positioning</h2>
@@ -495,18 +543,22 @@ def _build_html() -> str:
 {w3_html}
 {_fig(fig_w3, "Figure 5. Verifier size (DeBERTa-v3-base 184M vs small 44M) and paired Qwen2.5 generator scale sweep (n=640 identical prompts).")}
 
-<h2>7. Multi-Seed Stability, Paired Significance &amp; Qualitative Failure Taxonomy</h2>
+<h2>7. Real Multi-Document Conflicts: <code>WikiContradict</code> &amp; <code>FaithEval-Inconsistent</code></h2>
+{nc_html}
+{_fig(fig_nc, "Figure 6. (A) Contradiction Realism Ladder from synthetic negation to human implicit conflicts. (B) WikiContradict hard cross-article BM25 control exposing DeBERTa-small's 59.0% FPR / random 0.504 AUROC. (C) FaithEval-inconsistent recall across 10 QA domains.")}
+
+<h2>8. Multi-Seed Stability, Paired Significance &amp; Qualitative Failure Taxonomy</h2>
 {ms_html}
-{_fig(fig_ms, "Figure 6. Left: leave-one-source-domain-out sensitivity (HaluBench → SciFact dev) — dropping prior-shifted RAGTruth rescues B5/M1 while M5 remains flat (range 0.010 vs 0.151). Right: standardized logistic weights on HaluBench DROP LODO showing collinearity sign flips in both B5 and M1.")}
+{_fig(fig_ms, "Figure 7. Left: leave-one-source-domain-out sensitivity (HaluBench → SciFact dev) — dropping prior-shifted RAGTruth rescues B5/M1 while M5 remains flat (range 0.010 vs 0.151). Right: standardized logistic weights on HaluBench DROP LODO showing collinearity sign flips in both B5 and M1.")}
 {fail_html}
 
-<h2>8. Summary of Negative Findings, Limitations &amp; Reproducibility</h2>
+<h2>9. Summary of Negative Findings, Limitations &amp; Reproducibility</h2>
 <ul>
   <li><b>Unconstrained logistic regression inverts signals under collinearity:</b> enforcing semantic sign constraints (<code>M5</code>) and excluding <code>n_claims</code>/<code>ret_n_docs</code> improves cross-domain macro AURC and prevents zero-shot collapse on <code>SciFact</code> (<code>0.4582 → 0.3469</code>).</li>
   <li><b>Global <code>z-shift</code> (<code>M3</code>) and EM label-shift (<code>M6</code>) are unsafe under mixed/concept shift:</b> <code>M3</code> collapsed on mixed <code>RAGTruth OFFICIAL_TEST</code> (<code>+0.069</code> AURC) and <code>Data2txt</code> (<code>ECE=0.397</code>, <code>ΔRisk=+0.393</code>); <code>M6</code> diverged toward degenerate priors (<code>ECE</code> up to <code>0.592</code>).</li>
   <li><b>Label definitions shift headline scores:</b> flipping <code>implicit_true</code> in <code>RAGTruth</code> shifts <code>QA</code> positive rate <code>0.704 → 0.771</code>, apparent AURC by <code>~0.04</code>, and flips <code>ΔRisk</code> sign (<code>+0.054 → +0.011</code>).</li>
   <li><b>Hardware &amp; quantization transparency:</b> Workstation RTX 3060 (<code>fan.speed = 0%</code>) throttles past <code>93°C</code> to <code>210 MHz</code>; sustained runs and the <code>Qwen2.5-3B</code> 4-bit NF4 control ran on cooled Kaggle Tesla T4s with <code>thermal.py</code> pacing guards on local runs. Pairing <code>3B fp16</code>, <code>3B 4bit-nf4</code>, and <code>7B 4bit-nf4</code> on identical prompts isolates parameter scale from quantization (<code>Δ_quant = +4.38 pp</code> vs <code>Δ_scale = −41.25 pp</code> on contradiction abstention).</li>
-  <li><b>Reproducibility:</b> All 30 unit &amp; leakage-guard tests pass (<code>pytest -q</code>). Raw JSONLs, dataset SHA-256 manifests, and summaries are verified via <code>BACKUP_SHA256SUMS.txt</code> on <code>cse@100.72.40.1:/home/cse/EvidenceShift</code>. One-command reproduction: <code>bash scripts/reproduce_all.sh cpu</code> (or <code>gpu</code>).</li>
+  <li><b>Reproducibility:</b> All 32 unit &amp; leakage-guard tests pass (<code>pytest -q</code>). Raw JSONLs, dataset SHA-256 manifests, and summaries are verified via <code>BACKUP_SHA256SUMS.txt</code> on <code>cse@100.72.40.1:/home/cse/EvidenceShift</code>. One-command reproduction: <code>bash scripts/reproduce_all.sh cpu</code> (or <code>gpu</code>).</li>
 </ul>
 
 <h2>References</h2>
@@ -518,6 +570,7 @@ def _build_html() -> str:
   <li>He et al., <i>DeBERTaV3</i>, ICLR 2023; Laurer et al., <i>DeBERTa-v3-base-mnli-fever-anli</i>; Reimers &amp; Gurevych, <i>cross-encoder/nli-deberta-v3-small</i>.</li>
   <li>Saerens, Latinne &amp; Decaestecker, <i>Adjusting the Outputs of a Classifier to New a Priori Probabilities (EM Label Shift)</i>, Neural Computation 2002.</li>
   <li>Recent selective-RAG literature: <i>RINSE: Relevance Is Not Sufficient Evidence</i>; <i>SABER: Self-Aware Belief Estimator for RAG</i>.</li>
+  <li>Hou et al., <i>WikiContradict: A Benchmark for Evaluating LLMs on Real-World Knowledge Conflicts from Wikipedia</i>, IBM Research / NeurIPS 2024; Ming et al., <i>FaithEval: Can Your Language Model Stay Faithful to Context, Even If "The Moon is Made of Marshmallows"</i>, Salesforce AI Research 2024.</li>
 </ol>
 </body>
 </html>

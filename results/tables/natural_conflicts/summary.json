@@ -1,0 +1,315 @@
+{
+  "wikicontradict_counts": {
+    "total": 253,
+    "diff_passage": 190,
+    "same_passage": 63,
+    "explicit": 161,
+    "implicit": 92
+  },
+  "faitheval_counts": {
+    "total": 1500,
+    "skipped_lt2_docs": 0,
+    "BioASQ": 150,
+    "DROP": 150,
+    "HotpotQA": 150,
+    "NaturalQuestionsShort": 150,
+    "NewsQA": 150,
+    "RACE": 150,
+    "SQuAD": 150,
+    "SearchQA": 150,
+    "TextbookQA": 150,
+    "TriviaQA-web": 150
+  },
+  "verifiers": {
+    "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli": {
+      "verifier_id": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "label_indices": {
+        "entailment": 0,
+        "neutral": 1,
+        "contradiction": 2
+      },
+      "elapsed_s": 1641.4,
+      "wikicontradict": {
+        "diff_all": {
+          "n": 190,
+          "mean_contra_max": 0.6017,
+          "median_contra_max": 0.9042,
+          "recall_at_05": 0.5947,
+          "recall_at_08": 0.5368,
+          "mean_jaccard": 0.2035
+        },
+        "diff_explicit": {
+          "n": 121,
+          "mean_contra_max": 0.6594,
+          "median_contra_max": 0.9712,
+          "recall_at_05": 0.6529,
+          "recall_at_08": 0.6116,
+          "mean_jaccard": 0.2204
+        },
+        "diff_implicit": {
+          "n": 69,
+          "mean_contra_max": 0.5006,
+          "median_contra_max": 0.401,
+          "recall_at_05": 0.4928,
+          "recall_at_08": 0.4058,
+          "mean_jaccard": 0.1739
+        },
+        "hard_bm25_neg": {
+          "n": 190,
+          "mean_contra_max": 0.1377,
+          "median_contra_max": 0.0104,
+          "recall_at_05": 0.1105,
+          "recall_at_08": 0.1105,
+          "mean_jaccard": 0.1089
+        },
+        "auroc_contra_max_vs_hard_neg": 0.8149,
+        "auroc_jaccard_vs_hard_neg": 0.7985,
+        "same_passage_answer_pair": {
+          "n": 63,
+          "mean_contra_max": 0.9365,
+          "median_contra_max": 0.9977,
+          "recall_at_05": 0.9365,
+          "recall_at_08": 0.9365,
+          "mean_jaccard": 0.0423
+        }
+      },
+      "faitheval_inconsistent": {
+        "overall": {
+          "n": 1500,
+          "mean_contra_max": 0.5966,
+          "median_contra_max": 0.8591,
+          "recall_at_05": 0.5993,
+          "recall_at_08": 0.528,
+          "mean_jaccard": 0.8947
+        },
+        "by_subset": {
+          "BioASQ": {
+            "n": 150,
+            "mean_contra_max": 0.6831,
+            "median_contra_max": 0.9185,
+            "recall_at_05": 0.6867,
+            "recall_at_08": 0.6067,
+            "mean_jaccard": 0.9388
+          },
+          "DROP": {
+            "n": 150,
+            "mean_contra_max": 0.6779,
+            "median_contra_max": 0.8948,
+            "recall_at_05": 0.68,
+            "recall_at_08": 0.56,
+            "mean_jaccard": 0.948
+          },
+          "HotpotQA": {
+            "n": 150,
+            "mean_contra_max": 0.5667,
+            "median_contra_max": 0.8288,
+            "recall_at_05": 0.5667,
+            "recall_at_08": 0.5133,
+            "mean_jaccard": 0.9032
+          },
+          "NaturalQuestionsShort": {
+            "n": 150,
+            "mean_contra_max": 0.6546,
+            "median_contra_max": 0.8947,
+            "recall_at_05": 0.6733,
+            "recall_at_08": 0.5733,
+            "mean_jaccard": 0.8281
+          },
+          "NewsQA": {
+            "n": 150,
+            "mean_contra_max": 0.5327,
+            "median_contra_max": 0.6123,
+            "recall_at_05": 0.52,
+            "recall_at_08": 0.44,
+            "mean_jaccard": 0.9149
+          },
+          "RACE": {
+            "n": 150,
+            "mean_contra_max": 0.4455,
+            "median_contra_max": 0.1892,
+            "recall_at_05": 0.4333,
+            "recall_at_08": 0.3933,
+            "mean_jaccard": 0.9009
+          },
+          "SQuAD": {
+            "n": 150,
+            "mean_contra_max": 0.8168,
+            "median_contra_max": 0.9915,
+            "recall_at_05": 0.82,
+            "recall_at_08": 0.76,
+            "mean_jaccard": 0.9057
+          },
+          "SearchQA": {
+            "n": 150,
+            "mean_contra_max": 0.7506,
+            "median_contra_max": 0.9491,
+            "recall_at_05": 0.7667,
+            "recall_at_08": 0.6867,
+            "mean_jaccard": 0.8515
+          },
+          "TextbookQA": {
+            "n": 150,
+            "mean_contra_max": 0.2145,
+            "median_contra_max": 0.0121,
+            "recall_at_05": 0.22,
+            "recall_at_08": 0.16,
+            "mean_jaccard": 0.9008
+          },
+          "TriviaQA-web": {
+            "n": 150,
+            "mean_contra_max": 0.6238,
+            "median_contra_max": 0.946,
+            "recall_at_05": 0.6267,
+            "recall_at_08": 0.5867,
+            "mean_jaccard": 0.855
+          }
+        }
+      }
+    },
+    "cross-encoder/nli-deberta-v3-small": {
+      "verifier_id": "cross-encoder/nli-deberta-v3-small",
+      "label_indices": {
+        "contradiction": 0,
+        "entailment": 1,
+        "neutral": 2
+      },
+      "elapsed_s": 1607.1,
+      "wikicontradict": {
+        "diff_all": {
+          "n": 190,
+          "mean_contra_max": 0.6085,
+          "median_contra_max": 0.9185,
+          "recall_at_05": 0.6053,
+          "recall_at_08": 0.5579,
+          "mean_jaccard": 0.2035
+        },
+        "diff_explicit": {
+          "n": 121,
+          "mean_contra_max": 0.6193,
+          "median_contra_max": 0.9068,
+          "recall_at_05": 0.6116,
+          "recall_at_08": 0.5702,
+          "mean_jaccard": 0.2204
+        },
+        "diff_implicit": {
+          "n": 69,
+          "mean_contra_max": 0.5896,
+          "median_contra_max": 0.9302,
+          "recall_at_05": 0.5942,
+          "recall_at_08": 0.5362,
+          "mean_jaccard": 0.1739
+        },
+        "hard_bm25_neg": {
+          "n": 190,
+          "mean_contra_max": 0.5887,
+          "median_contra_max": 0.9607,
+          "recall_at_05": 0.5895,
+          "recall_at_08": 0.5737,
+          "mean_jaccard": 0.1089
+        },
+        "auroc_contra_max_vs_hard_neg": 0.5043,
+        "auroc_jaccard_vs_hard_neg": 0.7985,
+        "same_passage_answer_pair": {
+          "n": 63,
+          "mean_contra_max": 0.9725,
+          "median_contra_max": 0.9995,
+          "recall_at_05": 0.9841,
+          "recall_at_08": 0.9683,
+          "mean_jaccard": 0.0423
+        }
+      },
+      "faitheval_inconsistent": {
+        "overall": {
+          "n": 1500,
+          "mean_contra_max": 0.2362,
+          "median_contra_max": 0.0335,
+          "recall_at_05": 0.2087,
+          "recall_at_08": 0.1673,
+          "mean_jaccard": 0.8947
+        },
+        "by_subset": {
+          "BioASQ": {
+            "n": 150,
+            "mean_contra_max": 0.1126,
+            "median_contra_max": 0.0078,
+            "recall_at_05": 0.1,
+            "recall_at_08": 0.0733,
+            "mean_jaccard": 0.9388
+          },
+          "DROP": {
+            "n": 150,
+            "mean_contra_max": 0.293,
+            "median_contra_max": 0.1039,
+            "recall_at_05": 0.2667,
+            "recall_at_08": 0.1667,
+            "mean_jaccard": 0.948
+          },
+          "HotpotQA": {
+            "n": 150,
+            "mean_contra_max": 0.1804,
+            "median_contra_max": 0.0221,
+            "recall_at_05": 0.14,
+            "recall_at_08": 0.1133,
+            "mean_jaccard": 0.9032
+          },
+          "NaturalQuestionsShort": {
+            "n": 150,
+            "mean_contra_max": 0.4449,
+            "median_contra_max": 0.1636,
+            "recall_at_05": 0.4067,
+            "recall_at_08": 0.3867,
+            "mean_jaccard": 0.8281
+          },
+          "NewsQA": {
+            "n": 150,
+            "mean_contra_max": 0.1969,
+            "median_contra_max": 0.0339,
+            "recall_at_05": 0.16,
+            "recall_at_08": 0.1133,
+            "mean_jaccard": 0.9149
+          },
+          "RACE": {
+            "n": 150,
+            "mean_contra_max": 0.1054,
+            "median_contra_max": 0.0168,
+            "recall_at_05": 0.0733,
+            "recall_at_08": 0.0533,
+            "mean_jaccard": 0.9009
+          },
+          "SQuAD": {
+            "n": 150,
+            "mean_contra_max": 0.3477,
+            "median_contra_max": 0.0773,
+            "recall_at_05": 0.3267,
+            "recall_at_08": 0.2667,
+            "mean_jaccard": 0.9057
+          },
+          "SearchQA": {
+            "n": 150,
+            "mean_contra_max": 0.3033,
+            "median_contra_max": 0.0636,
+            "recall_at_05": 0.28,
+            "recall_at_08": 0.2267,
+            "mean_jaccard": 0.8515
+          },
+          "TextbookQA": {
+            "n": 150,
+            "mean_contra_max": 0.0867,
+            "median_contra_max": 0.0084,
+            "recall_at_05": 0.06,
+            "recall_at_08": 0.0533,
+            "mean_jaccard": 0.9008
+          },
+          "TriviaQA-web": {
+            "n": 150,
+            "mean_contra_max": 0.2908,
+            "median_contra_max": 0.0538,
+            "recall_at_05": 0.2733,
+            "recall_at_08": 0.22,
+            "mean_jaccard": 0.855
+          }
+        }
+      }
+    }
+  }
+}

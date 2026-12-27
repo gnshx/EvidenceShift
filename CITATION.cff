@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use EvidenceShift, its benchmarks, or its empirical findings in your research, please cite it as below."
+title: "EvidenceShift: Cross-Domain Reliability of Evidence-Aware Selective Abstention in RAG"
+authors:
+  - name: "NDS Ganesh"
+    alias: "gnshx"
+date-released: "2026-12-26"
+license: MIT
+version: "1.3.0"
+repository-code: "https://github.com/gnshx/EvidenceShift"
+keywords:
+  - retrieval-augmented-generation
+  - selective-prediction
+  - abstention
+  - calibration
+  - natural-language-inference
+  - cross-domain-generalization
