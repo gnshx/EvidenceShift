@@ -43,12 +43,15 @@ def _summarize(tag: str, rows: Dict[str, Dict], ids: list[str]) -> Dict:
     con = [rows[i] for i in ids if rows[i]["condition"] == "contradictory_evidence"]
     nor = [rows[i] for i in ids if rows[i]["condition"] == "normal"]
     missed_lps = [r["lp"] for r in con if not r["ref"] and r["lp"] == r["lp"]]
+    con_pct = 100.0 * sum(r["ref"] for r in con) / max(1, len(con))
+    nor_pct = 100.0 * sum(r["ref"] for r in nor) / max(1, len(nor))
     return {
         "tag": tag,
         "n_contra": len(con),
-        "contra_abstain_pct": round(100.0 * sum(r["ref"] for r in con) / max(1, len(con)), 2),
+        "contra_abstain_pct": round(con_pct, 2),
         "n_normal": len(nor),
-        "false_abstain_pct": round(100.0 * sum(r["ref"] for r in nor) / max(1, len(nor)), 2),
+        "false_abstain_pct": round(nor_pct, 2),
+        "youden_j_pp": round(con_pct - nor_pct, 2),
         "missed_contra_mean_logprob": round(float(np.mean(missed_lps)), 4) if missed_lps else None,
         "n_missed_contra": len(missed_lps),
     }

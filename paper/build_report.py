@@ -64,6 +64,7 @@ def _build_html() -> str:
     scifact = _load(TABLES / "scifact_bm25_deberta_base/summary.json")
     nat_con = _load(TABLES / "natural_conflicts/summary.json")
     wc_iso = _load(TABLES / "wc_claim_isolation/summary.json")
+    w5 = _load(TABLES / "w5_crossfamily_cot/summary.json")
     multiseed = _load(TABLES / "multiseed_significance/summary.json")
     failures = _load(TABLES / "failure_taxonomy/summary.json")
 
@@ -295,6 +296,37 @@ def _build_html() -> str:
     fig_sci = _img_data_uri(FIGS / "scifact_3way_and_zeroshot.png")
     fig_ms = _img_data_uri(FIGS / "multiseed_sensitivity_and_coefs.png")
     fig_nc = _img_data_uri(FIGS / "natural_conflict_realism_ladder.png")
+    fig_w5 = _img_data_uri(FIGS / "w5_crossfamily_and_conflict_prompt.png")
+
+    w5_html = ""
+    if w5:
+        w5_rows = [
+            [
+                f"<code>{html.escape(m['tag'])}</code>",
+                f"{m['contra_abstain_pct']:.1f}%",
+                f"{m['false_abstain_pct']:.1f}%",
+                f"<b>{m['youden_j_pp']:+.1f} pp</b>" if m.get("youden_j_pp") is not None else "N/A",
+                f"{m['missed_contra_mean_logprob']:.4f}" if m.get("missed_contra_mean_logprob") is not None else "N/A",
+            ]
+            for m in w5["models"]
+        ]
+        mc = w5.get("mcnemar", {})
+        cf_c = mc.get("qwen7b_std_vs_conflict_prompt", {}).get("contradictory_evidence", {})
+        cf_n = mc.get("qwen7b_std_vs_conflict_prompt", {}).get("normal", {})
+        w5_html = (
+            f"<h3>4.5 Cross-Family Check &amp; Conflict-Prompt Mitigation (Paired <code>n={w5['n_paired']}</code>: 160 normal + 160 contra)</h3>"
+            + _table(["Model / Prompt", "Contra. Abst. % ↑", "False Abst. % ↓", "Youden J (TPR−FPR)", "Missed Contra. Mean LP"], w5_rows)
+            + (
+                "<div class='warn'><b>Negative Finding — Prompting Shifts Threshold, Not Discrimination (<code>ΔJ = 0.0 pp</code>):</b> "
+                "Adding explicit conflict-checking instructions to <code>Qwen2.5-7B-4bit</code> raises contradiction abstention by "
+                f"<code>+40.0 pp</code> (<code>31.9% → 71.9%</code>, exact McNemar <code>p={cf_c.get('p_value', 1.0):.1e}</code>) "
+                "<b>and raises valid-doc false abstention by the exact same <code>+40.0 pp</code></b> "
+                f"(<code>24.4% → 64.4%</code>, <code>p={cf_n.get('p_value', 1.0):.1e}</code>), leaving net conflict discrimination "
+                "unchanged (<code>J = +7.5 pp</code>). Weak discrimination generalizes across families: "
+                "<code>Llama-3.2-3B</code> (<code>J = +8.1 pp</code>; refuses <code>95–100%</code> of <code>pubmedQA</code>), "
+                "<code>Mistral-7B-v0.3</code> (<code>J = −0.6 pp</code>), and <code>Qwen2.5-1.5B</code> (<code>J = −9.4 pp</code>).</div>"
+            )
+        )
 
     # Section 7 (new): Natural Multi-Document Contradiction Realism Ladder (WikiContradict + FaithEval)
     nc_html = ""
@@ -532,7 +564,7 @@ def _build_html() -> str:
 </header>
 
 <div class="box">
-  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,879 real-world labeled examples + 1,500 entity-substituted conflicts</b> (<code>HaluBench</code> 14,900; <code>RAGTruth</code> 17,617; <code>SciFact</code> 1,109 expert 3-way claims over 5,183 abstracts; <code>IBM WikiContradict</code> 253 real Wikipedia conflicts; <code>FaithEval-inconsistent</code> 1,500 across 10 domains) plus a controlled <b>1,600-prompt multi-document corruption benchmark</b> with real <code>Qwen2.5</code> token log-probabilities (<code>1.5B/3B fp16</code>, <code>3B/7B 4-bit NF4</code>). Under strict group-disjoint Leave-One-Domain-Out (LODO) splits with 5-seed stability, paired bootstrap significance, and exact McNemar controls, we isolate seven findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code>, eliminating collinearity sign flips in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>B5</code> and <code>M1</code> collapse to <code>Cov=0.000</code> (<code>0.4903 / 0.4582</code>), while <code>M5</code> reaches <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> with <b>14.5× narrower</b> source-mix sensitivity (<code>0.010</code> vs <code>0.151</code>); (4) <b>parameter scale, NOT 4-bit quantization</b>, causes the <code>Qwen2.5</code> contradiction blind spot (<code>Δ_quant=+4.38 pp, p=0.248</code>; <code>Δ_scale=−41.25 pp, p=4.2×10⁻¹⁸</code> at fixed 4-bit); (5) on real <code>WikiContradict</code> pairs, <code>DeBERTa-small</code> (44M) collapses to <b>random chance (<code>AUROC=0.504, FPR=59.0%</code>)</b> against hard cross-article BM25 non-conflicts while <code>base</code> (184M) reaches <code>AUROC=0.815</code> (vs Jaccard <code>0.7985</code>) and isolated answer pairs hit <code>93.7–98.4%</code>; (6) unsupervised <b>z-shift (<code>M3</code>)</b> and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept shift; and (7) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
+  <b>Abstract.</b> Lightweight evidence-aware abstention systems (e.g., SURE-RAG, arXiv:2605.03534) combine retrieval and NLI verification signals to decide when a RAG pipeline should answer or abstain. We test whether these methods remain calibrated and risk-controlled when transferred <i>zero-shot to unseen domains</i> across <b>33,879 real-world labeled examples + 1,500 entity-substituted conflicts</b> (<code>HaluBench</code> 14,900; <code>RAGTruth</code> 17,617; <code>SciFact</code> 1,109 expert 3-way claims over 5,183 abstracts; <code>IBM WikiContradict</code> 253 real Wikipedia conflicts; <code>FaithEval-inconsistent</code> 1,500 across 10 domains) plus a controlled <b>7-run multi-family generation suite</b> (<code>Qwen2.5-1.5B/3B/7B</code>, <code>Llama-3.2-3B</code>, <code>Mistral-7B-v0.3</code>) with real token log-probabilities. Under strict group-disjoint Leave-One-Domain-Out (LODO) splits with 5-seed stability, paired bootstrap significance, and exact McNemar controls, we isolate seven findings: (1) silent 512-token truncation cripples long-context verification (<code>covidQA</code> 100% truncated); (2) <b>adaptive hypothesis routing</b> + sign-constrained <b>monotone logistic regression (<code>M5</code>)</b> cuts HaluBench 6-domain macro AURC from <code>0.3740</code> (<code>trunc+bare M1</code>) to <code>0.3417±0.0018</code>, eliminating collinearity sign flips in both <code>M1</code> and <code>B5</code>; (3) on <b>zero-shot transfer to real scientific papers (<code>SciFact</code>, 0 target labels)</b>, <code>B5</code> and <code>M1</code> collapse to <code>Cov=0.000</code> (<code>0.4903 / 0.4582</code>), while <code>M5</code> reaches <b><code>0.3469</code> (<code>Δ=−0.1413</code> vs <code>B5</code>, <code>p=0.001</code>; <code>Cov@0.20=0.213</code>, <code>ΔRisk=−0.059</code>)</b> with <b>14.5× narrower</b> source-mix sensitivity (<code>0.010</code> vs <code>0.151</code>); (4) <b>parameter scale, NOT 4-bit quantization</b>, causes the <code>Qwen2.5</code> contradiction blind spot (<code>Δ_quant=+4.38 pp, p=0.248</code>; <code>Δ_scale=−41.25 pp, p=4.2×10⁻¹⁸</code>), and <b>explicit conflict prompting fails to fix discrimination</b> (<code>+40.0 pp</code> on both conflicts and valid docs, <code>ΔJ=0.0 pp</code>), with weak discrimination across <code>Llama-3.2-3B</code> (<code>J=+8.1 pp</code>) and <code>Mistral-7B-v0.3</code> (<code>J=−0.6 pp</code>); (5) on real <code>WikiContradict</code> pairs, <code>DeBERTa-small</code> (44M) collapses to <b>random chance (<code>AUROC=0.504, FPR=59.0%</code>)</b> against hard cross-article BM25 non-conflicts while <code>base</code> (184M) reaches <code>AUROC=0.815</code> (vs Jaccard <code>0.7985</code>) and isolated answer pairs hit <code>93.7–98.4%</code>; (6) unsupervised <b>z-shift (<code>M3</code>)</b> and <b>EM label-shift (<code>M6</code>)</b> fail under mixed/concept shift; and (7) <code>implicit_true</code> label definitions shift headline AURC by <code>~0.04</code>.
 </div>
 
 <h2>1. Experimental Protocol &amp; Positioning</h2>
@@ -568,15 +600,17 @@ def _build_html() -> str:
 
 <h2>6. Verifier &amp; Generator Scale Extensions</h2>
 {w3_html}
-{_fig(fig_w3, "Figure 5. Verifier size (DeBERTa-v3-base 184M vs small 44M) and paired Qwen2.5 generator scale sweep (n=640 identical prompts).")}
+{w5_html}
+{_fig(fig_w3, "Figure 5. Verifier size (DeBERTa-v3-base 184M vs small 44M) and paired Qwen2.5 scale vs. 4-bit quantization control (n=640 identical prompts).")}
+{_fig(fig_w5, "Figure 6. Cross-family conflict abstention (Llama-3.2-3B, Mistral-7B-v0.3, Qwen2.5) and explicit conflict-prompt mitigation on exact 320 paired prompts: prompting shifts both TPR and FPR identically by +40.0 pp (ΔJ = 0.0 pp).")}
 
 <h2>7. Real Multi-Document Conflicts: <code>WikiContradict</code> &amp; <code>FaithEval-Inconsistent</code></h2>
 {nc_html}
-{_fig(fig_nc, "Figure 6. (A) Contradiction Realism Ladder from synthetic negation to human implicit conflicts. (B) WikiContradict hard cross-article BM25 control exposing DeBERTa-small's 59.0% FPR / random 0.504 AUROC. (C) FaithEval-inconsistent recall across 10 QA domains.")}
+{_fig(fig_nc, "Figure 7. (A) Contradiction Realism Ladder from synthetic negation to human implicit conflicts. (B) WikiContradict hard cross-article BM25 control exposing DeBERTa-small's 59.0% FPR / random 0.504 AUROC. (C) FaithEval-inconsistent recall across 10 QA domains.")}
 
 <h2>8. Multi-Seed Stability, Paired Significance &amp; Qualitative Failure Taxonomy</h2>
 {ms_html}
-{_fig(fig_ms, "Figure 7. Left: leave-one-source-domain-out sensitivity (HaluBench → SciFact dev) — dropping prior-shifted RAGTruth rescues B5/M1 while M5 remains flat (range 0.010 vs 0.151). Right: standardized logistic weights on HaluBench DROP LODO showing collinearity sign flips in both B5 and M1.")}
+{_fig(fig_ms, "Figure 8. Left: leave-one-source-domain-out sensitivity (HaluBench → SciFact dev) — dropping prior-shifted RAGTruth rescues B5/M1 while M5 remains flat (range 0.010 vs 0.151). Right: standardized logistic weights on HaluBench DROP LODO showing collinearity sign flips in both B5 and M1.")}
 {fail_html}
 
 <h2>9. Summary of Negative Findings, Limitations &amp; Reproducibility</h2>

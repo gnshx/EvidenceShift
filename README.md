@@ -14,7 +14,7 @@ EvidenceShift is a reproducible experimental research repository studying **cros
 > 2. Adaptive escalation routing — [FeedbackRAG](https://github.com/gnshx/Agentic-RAG-with-Multilevel-Feedback)
 > 3. Cross-domain abstention reliability — **EvidenceShift** (this repo)
 
-## Headline Verified Findings (33,879 Real-World Examples + 1,500 Entity-Swapped Conflicts + 4-Model Control)
+## Headline Verified Findings (33,879 Real-World Examples + 1,500 Entity-Swapped Conflicts + 7-Run Multi-Family Suite)
 
 *All metrics come from strict group-disjoint Leave-One-Domain-Out (LODO) splits (`train` weights → `cal` temperature & threshold τ → locked `test`). Zero mock numbers.*
 
@@ -43,6 +43,19 @@ Direct tokenizer auditing exposed silent 512-token truncation (`covidQA` 100%, `
 | `Qwen2.5-7B` | `4bit-nf4` | 90.0% | **31.9%** | **25.6%** | 0.4180 | 0.2453 | 0.2460 | **0.2363** | 0.0644 |
 
 **Causal control rules out 4-bit quantization:** holding size fixed (`3B fp16 → 4bit-nf4`), quantization slightly *raises* contradiction abstention (`+4.38 pp`, exact McNemar `p = 0.248`) and false abstention (`+7.19 pp`, `p = 0.0032`). Holding precision fixed (`4bit-nf4`, `3B → 7B`), scaling cuts false abstention (`−31.25 pp`, `p = 1.2×10⁻²⁰`) **yet causes a −41.25 pp collapse in contradiction abstention** (`73.1% → 31.9%`, `68` vs `2` discordant prompts, **`p = 4.2×10⁻¹⁸`**; `mean_logprob = −0.056` to `−0.131`). Audited paired prompts (`1994 vs 1999`, `5 Oct 1910 vs 1915`) suggest parametric prior override, with `cross_doc_contra_max > 0.997`.
+
+#### Cross-Family Check & Explicit Conflict-Prompt Mitigation (`n=320` paired: 160 normal + 160 contra)
+| Model / Prompt | Contra. Abst. ↑ | False Abst. ↓ | Youden `J` (`TPR−FPR`) | Missed Contra. Mean LP |
+|---|---:|---:|---:|---:|
+| `Qwen2.5-1.5B (fp16, std)` | 54.4% | 63.8% | `−9.4 pp` | −0.2842 |
+| `Qwen2.5-3B (fp16, std)` | 68.8% | 51.9% | `+16.9 pp` | −0.1693 |
+| `Qwen2.5-3B (4bit, std)` | **73.1%** | 55.6% | **`+17.5 pp`** | −0.2037 |
+| `Qwen2.5-7B (4bit, std)` | 31.9% | **24.4%** | `+7.5 pp` | **−0.1112** |
+| `Qwen2.5-7B (4bit, conflict-prompt)` | 71.9% | 64.4% | **`+7.5 pp` (`ΔJ=0.0!`)** | −0.1278 |
+| `Llama-3.2-3B (fp16, std)` | 63.8% | 55.6% | `+8.1 pp` | −0.1682 |
+| `Mistral-7B-v0.3 (4bit, std)` | 56.2% | 56.9% | `−0.6 pp` | −0.1471 |
+
+Explicit conflict-checking instructions shifted `Qwen2.5-7B-4bit` refusal upward by **`+40.0 pp` on contradictory (`p=9.7×10⁻¹⁷`) AND `+40.0 pp` on valid normal documents (`p=1.8×10⁻¹⁸`)** — zero gain in conflict discrimination (`ΔJ = 0.0 pp`). Weak prompt-level conflict discrimination persists across `Llama-3.2-3B` (blanket `95–100%` refusal on `pubmedQA`) and `Mistral-7B-v0.3` (`J = −0.6 pp`), reinforcing the need for external calibrated verification.
 
 ### 3. Natural Multi-Document Conflicts: `WikiContradict` & `FaithEval-inconsistent`
 | Benchmark / Split | Mean Jaccard | `DeBERTa-base` (184M) R/FPR@0.5 | `DeBERTa-small` (44M) R/FPR@0.5 |
@@ -80,7 +93,7 @@ EvidenceShift/
 ├── notebooks/                    # Kaggle Tesla T4 self-contained kernel builders (`nahiwin`)
 ├── scripts/reproduce_all.sh      # One-command CPU / GPU reproduction
 ├── paper/                        # build_report.py, research_report.html, research_report.pdf
-├── results/                      # tables/ (summaries, natural_conflicts/, multiseed_significance/, failure_taxonomy/), figures/ (7 PNGs)
+├── results/                      # tables/ (summaries, w5_crossfamily_cot/, natural_conflicts/, multiseed_significance/, failure_taxonomy/), figures/ (8 PNGs)
 └── tests/                        # 32 CPU-safe unit & leakage-guard tests
 ```
 

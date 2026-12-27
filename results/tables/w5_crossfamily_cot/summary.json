@@ -1,0 +1,133 @@
+{
+  "n_paired": 320,
+  "models": [
+    {
+      "tag": "Qwen2.5-1.5B (fp16, std)",
+      "n_contra": 160,
+      "contra_abstain_pct": 54.38,
+      "n_normal": 160,
+      "false_abstain_pct": 63.75,
+      "youden_j_pp": -9.38,
+      "missed_contra_mean_logprob": -0.2842,
+      "n_missed_contra": 73
+    },
+    {
+      "tag": "Qwen2.5-3B (fp16, std)",
+      "n_contra": 160,
+      "contra_abstain_pct": 68.75,
+      "n_normal": 160,
+      "false_abstain_pct": 51.88,
+      "youden_j_pp": 16.88,
+      "missed_contra_mean_logprob": -0.1693,
+      "n_missed_contra": 50
+    },
+    {
+      "tag": "Qwen2.5-3B (4bit, std)",
+      "n_contra": 160,
+      "contra_abstain_pct": 73.12,
+      "n_normal": 160,
+      "false_abstain_pct": 55.62,
+      "youden_j_pp": 17.5,
+      "missed_contra_mean_logprob": -0.2037,
+      "n_missed_contra": 43
+    },
+    {
+      "tag": "Qwen2.5-7B (4bit, std)",
+      "n_contra": 160,
+      "contra_abstain_pct": 31.88,
+      "n_normal": 160,
+      "false_abstain_pct": 24.38,
+      "youden_j_pp": 7.5,
+      "missed_contra_mean_logprob": -0.1112,
+      "n_missed_contra": 109
+    },
+    {
+      "tag": "Qwen2.5-7B (4bit, conflict-prompt)",
+      "n_contra": 160,
+      "contra_abstain_pct": 71.88,
+      "n_normal": 160,
+      "false_abstain_pct": 64.38,
+      "youden_j_pp": 7.5,
+      "missed_contra_mean_logprob": -0.1278,
+      "n_missed_contra": 45
+    },
+    {
+      "tag": "Llama-3.2-3B (fp16, std)",
+      "n_contra": 160,
+      "contra_abstain_pct": 63.75,
+      "n_normal": 160,
+      "false_abstain_pct": 55.62,
+      "youden_j_pp": 8.12,
+      "missed_contra_mean_logprob": -0.1682,
+      "n_missed_contra": 58
+    },
+    {
+      "tag": "Mistral-7B-v0.3 (4bit, std)",
+      "n_contra": 160,
+      "contra_abstain_pct": 56.25,
+      "n_normal": 160,
+      "false_abstain_pct": 56.88,
+      "youden_j_pp": -0.62,
+      "missed_contra_mean_logprob": -0.1471,
+      "n_missed_contra": 70
+    }
+  ],
+  "mcnemar": {
+    "qwen7b_std_vs_conflict_prompt": {
+      "contradictory_evidence": {
+        "n": 160,
+        "a_only": 3,
+        "b_only": 67,
+        "p_value": 9.694461487914918e-17
+      },
+      "normal": {
+        "n": 160,
+        "a_only": 1,
+        "b_only": 65,
+        "p_value": 1.81603863891322e-18
+      }
+    },
+    "qwen3b_vs_llama32_3b": {
+      "contradictory_evidence": {
+        "n": 160,
+        "a_only": 37,
+        "b_only": 29,
+        "p_value": 0.3890524605477928
+      },
+      "normal": {
+        "n": 160,
+        "a_only": 27,
+        "b_only": 33,
+        "p_value": 0.5189580031896519
+      }
+    },
+    "qwen7b_vs_mistral7b": {
+      "contradictory_evidence": {
+        "n": 160,
+        "a_only": 10,
+        "b_only": 49,
+        "p_value": 2.706279703008907e-07
+      },
+      "normal": {
+        "n": 160,
+        "a_only": 8,
+        "b_only": 60,
+        "p_value": 5.7477609314866146e-11
+      }
+    },
+    "llama32_3b_vs_mistral7b": {
+      "contradictory_evidence": {
+        "n": 160,
+        "a_only": 39,
+        "b_only": 27,
+        "p_value": 0.17528579444303533
+      },
+      "normal": {
+        "n": 160,
+        "a_only": 36,
+        "b_only": 38,
+        "p_value": 0.9075606176124984
+      }
+    }
+  }
+}
